@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ec">
+<title>Iron Log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#f6f3ec; --surface:#ffffff; --surface2:#f0ece3; --line:#e2ddd0;
+    --fg:#18160f; --mut:#757061; --gold:#a8812c; --gold-ink:#ffffff;
+    --bad:#c9364a; --ok:#2e8f62;
+    --r:18px;
+    --serif:"Playfair Display", Georgia, serif;
+    --sans:Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:var(--bg); color:var(--fg); }
+  body { font:15px/1.45 var(--sans); padding:calc(20px + env(safe-area-inset-top)) 18px calc(104px + env(safe-area-inset-bottom)); max-width:560px; margin:0 auto; -webkit-font-smoothing:antialiased; }
+  svg { width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+
+  header { margin-bottom:22px; }
+  .eyebrow { color:var(--mut); font-size:12px; letter-spacing:.14em; text-transform:uppercase; }
+  h1 { font-family:var(--serif); font-size:30px; margin:4px 0 0; letter-spacing:-.3px; font-weight:700; }
+  h1 em { color:var(--gold); font-style:normal; }
+  h2 { font-size:11px; text-transform:uppercase; letter-spacing:.16em; color:var(--mut); margin:28px 2px 12px; font-weight:600; }
+
+  .view { display:none; } .view.active { display:block; animation:fade .25s ease; }
+  @keyframes fade { from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:none} }
+
+  .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .tile { background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:16px 10px 14px; color:var(--fg); font:inherit; font-weight:600; cursor:pointer; text-align:center; transition:.15s; }
+  .tile small { display:block; color:var(--mut); font-weight:500; font-size:11px; margin-top:3px; }
+  .tile:active { transform:scale(.97); }
+  .tile.has { border-color:color-mix(in srgb, var(--gold) 45%, var(--line)); }
+  .tile.active { background:var(--gold); color:var(--gold-ink); border-color:var(--gold); }
+  .tile.active small { color:inherit; opacity:.85; }
+
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:20px; }
+  .microw { display:flex; align-items:center; gap:16px; }
+  #mic { flex:none; width:68px; height:68px; border-radius:50%; border:0; background:var(--gold); color:var(--gold-ink); cursor:pointer; display:grid; place-items:center; box-shadow:0 10px 26px color-mix(in srgb, var(--gold) 30%, transparent); transition:transform .1s; }
+  #mic svg { width:28px; height:28px; stroke-width:2; }
+  #mic:active { transform:scale(.94); }
+  #mic.on { background:var(--bad); color:#fff; animation:pulse 1.2s infinite; box-shadow:none; }
+  #mic:disabled { opacity:.35; }
+  @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(201,54,74,.5)} 100%{box-shadow:0 0 0 22px rgba(201,54,74,0)} }
+  #micLabel { color:var(--mut); font-size:14px; line-height:1.4; }
+  #micLabel b { color:var(--fg); font-weight:600; }
+  .heard { color:var(--fg); font-style:italic; }
+
+  .field { display:flex; gap:8px; margin-top:16px; }
+  input, select { font:inherit; color:var(--fg); background:var(--surface2); border:1px solid var(--line); border-radius:12px; padding:13px 14px; width:100%; min-width:0; }
+  input:focus, select:focus { outline:2px solid var(--gold); outline-offset:-1px; }
+  .btn { font:inherit; font-weight:600; border:0; border-radius:12px; padding:0 20px; background:var(--gold); color:var(--gold-ink); cursor:pointer; white-space:nowrap; }
+  .btn.ghost { background:var(--surface2); color:var(--fg); border:1px solid var(--line); font-weight:500; padding:12px 18px; }
+  .hint { min-height:20px; margin:10px 2px 0; font-size:13px; color:var(--mut); }
+  .hint b { color:var(--gold); font-weight:600; }
+
+  .chips { display:flex; gap:8px; overflow-x:auto; padding:14px 0 2px; scrollbar-width:none; }
+  .chips::-webkit-scrollbar { display:none; }
+  .chip { flex:none; font:inherit; font-size:13px; background:transparent; color:var(--fg); border:1px solid var(--line); border-radius:999px; padding:7px 14px; cursor:pointer; text-transform:capitalize; }
+  .chip:active { background:var(--surface2); }
+
+  .group { margin-bottom:6px; }
+  .grouphead { display:flex; justify-content:space-between; align-items:baseline; margin:0 2px 8px; }
+  .grouphead b { font-family:var(--serif); font-size:20px; }
+  .grouphead span { color:var(--mut); font-size:13px; }
+  .entry { display:flex; justify-content:space-between; align-items:center; gap:10px; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin-bottom:8px; }
+  .entry .name { font-weight:600; text-transform:capitalize; }
+  .pill { display:inline-block; background:var(--surface2); border-radius:8px; padding:3px 9px; font-size:12.5px; margin:6px 6px 0 0; color:var(--fg); }
+  .pr { color:var(--gold); font-size:11px; font-weight:700; letter-spacing:.1em; margin-left:8px; }
+  .x { background:none; border:0; color:var(--mut); cursor:pointer; padding:8px; border-radius:8px; display:grid; }
+  .x svg { width:18px; height:18px; }
+  .x:hover { color:var(--bad); }
+  .empty { color:var(--mut); text-align:center; padding:30px 12px; font-size:14px; border:1px dashed var(--line); border-radius:var(--r); }
+
+  .row2 { display:flex; gap:8px; }
+  .chart { width:100%; height:210px; display:block; margin-top:14px; }
+  .kpis { display:flex; gap:10px; margin-top:14px; }
+  .kpi { flex:1; background:var(--surface2); border-radius:12px; padding:11px 13px; }
+  .kpi span { color:var(--mut); font-size:11px; letter-spacing:.1em; text-transform:uppercase; display:block; }
+  .kpi b { font-family:var(--serif); font-size:20px; }
+  .note { color:var(--mut); font-size:13px; margin:12px 2px 0; }
+
+  nav { position:fixed; left:0; right:0; bottom:0; margin:auto; max-width:560px; background:color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter:blur(14px); border-top:1px solid var(--line); display:flex; padding:8px 10px calc(8px + env(safe-area-inset-bottom)); }
+  nav button { flex:1; background:none; border:0; color:var(--mut); font:inherit; font-size:11px; letter-spacing:.06em; padding:6px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:3px; }
+  nav button.active { color:var(--gold); font-weight:600; }
+
+  #toast { position:fixed; left:50%; bottom:calc(92px + env(safe-area-inset-bottom)); transform:translate(-50%,16px); background:var(--fg); color:var(--bg); padding:12px 18px; border-radius:14px; font-size:14px; opacity:0; pointer-events:none; transition:.22s; max-width:90vw; display:flex; gap:16px; align-items:center; z-index:9; box-shadow:0 12px 30px rgba(0,0,0,.18); }
+  #toast.show { opacity:1; transform:translate(-50%,0); pointer-events:auto; }
+  #toast button { background:none; border:0; color:var(--gold); font:inherit; font-weight:700; cursor:pointer; letter-spacing:.06em; }
+
+  .date-badge { display:inline-block; font-size:12px; color:var(--mut); background:var(--surface2); padding:2px 10px; border-radius:999px; margin-left:8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow" id="today"></div>
+  <h1 id="title">Iron <em>Log</em></h1>
+</header>
+
+<section id="v-today" class="view active">
+  <h2>Today's focus</h2>
+  <div class="tiles" id="tiles"></div>
+
+  <h2>Log an exercise</h2>
+  <div class="card">
+    <div class="microw">
+      <button id="mic" aria-label="Record by voice"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <div id="micLabel"></div>
+    </div>
+    <div class="field">
+      <input id="text" placeholder="e.g. lat pulldown 55 kg 10 reps 3 sets" autocomplete="off" enterkeyhint="done">
+      <button id="add" class="btn">Add</button>
+    </div>
+    <div class="hint" id="hint"></div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <h2>Logged today</h2>
+  <div id="todayList"></div>
+</section>
+
+<section id="v-hist" class="view">
+  <div class="row2">
+    <input id="filter" placeholder="Search body part or exercise">
+    <button id="csv" class="btn ghost">CSV</button>
+  </div>
+  <div id="histList"></div>
+</section>
+
+<section id="v-prog" class="view">
+  <div class="card">
+    <select id="exSel"></select>
+    <div id="chartBox"></div>
+    <div class="kpis" id="kpis"></div>
+  </div>
+  <p class="note">The chart shows your heaviest weight for each day. A rising line means progress.</p>
+</section>
+
+<section id="v-set" class="view">
+  <h2>Voice</h2>
+  <div class="card">
+    <select id="lang">
+      <option value="en-IN">English (India)</option>
+      <option value="en-US">English (US)</option>
+      <option value="hi-IN">Hindi</option>
+    </select>
+    <p class="note">Voice recognition needs an internet connection and works best in Chrome.</p>
+  </div>
+  <h2>Data</h2>
+  <div class="card">
+    <p class="note" style="margin-top:0">Your records are stored only in this browser. Clearing browser data erases them, so export a CSV regularly.</p>
+    <div class="row2" style="margin-top:14px">
+      <button id="csv2" class="btn ghost" style="flex:1">Export CSV</button>
+      <button id="wipe" class="btn ghost" style="flex:1;color:var(--bad)">Delete all</button>
+    </div>
+  </div>
+</section>
+
+<nav>
+  <button data-v="today" class="active"><svg viewBox="0 0 24 24"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>Today</button>
+  <button data-v="hist"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>History</button>
+  <button data-v="prog"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg>Progress</button>
+  <button data-v="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>Settings</button>
+</nav>
+
+<div id="toast"><span id="toastMsg"></span><button id="undo" hidden>UNDO</button></div>
+
+<script>
+const KEY = "iron-log-v2", OLD = "gym-voice-tracker-v1";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const todayStr = () => new Date().toLocaleDateString("en-CA");
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const ICON_X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+const PARTS = ["Chest", "Back", "Legs", "Shoulders", "Arms", "Core"];
+const PART_WORDS = { chest:"Chest", back:"Back", leg:"Legs", legs:"Legs", shoulder:"Shoulders", shoulders:"Shoulders",
+                     arm:"Arms", arms:"Arms", bicep:"Arms", biceps:"Arms", tricep:"Arms", triceps:"Arms", core:"Core", abs:"Core", ab:"Core" };
+const PLAN = {
+  Chest:["incline press","flat multi press","pec dec","cable crossover","cable crunch"],
+  Back:["lat pulldown","seated cable row","chest supported row","straight arm pulldown","face pull"],
+  Legs:["leg press","romanian deadlift","leg curl","leg extension","calf raise"],
+  Shoulders:["shoulder press","cable lateral raise","reverse pec dec","plank"],
+  Arms:["triceps pushdown","overhead triceps extension","incline curl","hammer curl","wrist curl","farmers walk"],
+  Core:["cable crunch","hanging knee raise","ab wheel","pallof press","plank"]
+};
+
+function load() {
+  try {
+    const v2 = JSON.parse(localStorage.getItem(KEY)); if (v2) return v2;
+    const old = JSON.parse(localStorage.getItem(OLD)) || [];
+    const byDate = {};
+    old.forEach(e => {
+      (byDate[e.date] = byDate[e.date] || { id:uid(), date:e.date, part:"Other", entries:[] }).entries.push({
+        id:uid(), exercise:e.exercise, kg:e.kg, reps:e.reps, sets:e.sets, sec:e.sec
+      });
+    });
+    return Object.values(byDate);
+  } catch { return []; }
+}
+let sessions = load();
+let activeId = null;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(sessions)); } catch {} };
+
+const todaySessions = () => sessions.filter(s => s.date === todayStr());
+const active = () => sessions.find(s => s.id === activeId) || null;
+function setActiveDefault() { const t = todaySessions(); activeId = t.length ? t[t.length - 1].id : null; }
+setActiveDefault();
+
+function startSession(part) {
+  let s = todaySessions().find(x => x.part === part);
+  if (!s) { s = { id:uid(), date:todayStr(), part, entries:[] }; sessions.push(s); }
+  activeId = s.id; save(); renderAll();
+  return s;
+}
+
+function parse(t) {
+  t = t.toLowerCase().replace(/,/g, " ").trim();
+  const num = "(\\d+(?:\\.\\d+)?)";
+  const U = { kg:"kg|kgs|kilo|kilos|kilogram|किलो|केजी", reps:"reps|rep|repetitions|रेप्स|रेप", sets:"sets|set|सेट|सेट्स", sec:"sec|secs|seconds|second|सेकंड" };
+  const grab = u => { const m = t.match(new RegExp(num + "\\s*(?:" + U[u] + ")(?![a-z])")); return m ? parseFloat(m[1]) : null; };
+  const kg = grab("kg"), reps = grab("reps"), sets = grab("sets"), sec = grab("sec");
+  const all = Object.values(U).join("|");
+  const name = t.replace(new RegExp(num + "\\s*(?:" + all + ")(?![a-z])", "g"), " ").replace(/\d+(?:\.\d+)?/g, " ").replace(/\s+/g, " ").trim();
+  if (!name || (kg == null && reps == null && sets == null && sec == null)) return null;
+  return { exercise:name, kg, reps, sets, sec };
+}
+function detectPart(t) {
+  const words = t.toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/).filter(Boolean);
+  const filler = new Set(["today","aaj","now","i","am","im","training","doing","workout","day","is","it","its","the","my","ka","ki","hai","kar","raha","rahi","hu","hoon","start","starting","new","session","for","to","switch","change"]);
+  const hit = words.find(w => PART_WORDS[w]);
+  if (!hit) return null;
+  return words.every(w => PART_WORDS[w] || filler.has(w)) ? PART_WORDS[hit] : null;
+}
+
+const pills = e => [e.kg != null && e.kg + " kg", e.reps != null && e.reps + " reps", e.sets != null && e.sets + " sets", e.sec != null && e.sec + " sec"]
+  .filter(Boolean).map(x => `<span class="pill">${x}</span>`).join("");
+const allEntries = () => sessions.flatMap(s => s.entries.map(e => ({ ...e, date:s.date, part:s.part })));
+const bestKg = ex => Math.max(0, ...allEntries().filter(e => e.exercise === ex && e.kg != null).map(e => e.kg));
+function lastFor(ex) {
+  const list = allEntries().filter(e => e.exercise === ex).sort((a, b) => a.date.localeCompare(b.date));
+  return list.length ? list[list.length - 1] : null;
+}
+function toast(msg, undoFn) {
+  $("toastMsg").textContent = msg;
+  const u = $("undo"); u.hidden = !undoFn; u.onclick = () => { undoFn(); hideToast(); };
+  $("toast").classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(hideToast, undoFn ? 5000 : 2600);
+}
+const hideToast = () => $("toast").classList.remove("show");
+const setLabel = html => { $("micLabel").innerHTML = html; };
+const idleLabel = () => setLabel(active()
+  ? `Say an exercise, e.g. <b>"bench press 40 kg 10 reps 3 sets"</b>`
+  : `Say <b>"Today chest"</b> to start, or tap a body part above.`);
+
+function handleText(text) {
+  text = text.trim(); if (!text) return;
+  const p = parse(text);
+  if (!p) {
+    const part = detectPart(text);
+    if (part) { startSession(part); $("text").value = ""; toast(part + " session started"); return; }
+    setLabel(`<span style="color:var(--bad)">Couldn't understand.</span> Try <b>"bench press 40 kg 10 reps 3 sets"</b>`);
+    return;
+  }
+  const s = active();
+  if (!s) { setLabel(`<span style="color:var(--bad)">Pick today's body part first.</span> Say <b>"Today chest"</b>.`); toast("Choose a body part first"); return; }
+  const prev = bestKg(p.exercise);
+  const pr = p.kg != null && prev > 0 && p.kg > prev;
+  s.entries.push({ id:uid(), ...p });
+  save(); renderAll();
+  $("text").value = ""; $("hint").innerHTML = ""; idleLabel();
+  toast(pr ? `New personal record: ${p.exercise} ${p.kg} kg` : `Saved to ${s.part}: ${p.exercise}`);
+}
+
+function removeEntry(sid, eid) {
+  const s = sessions.find(x => x.id === sid); if (!s) return;
+  const idx = s.entries.findIndex(e => e.id === eid); if (idx < 0) return;
+  const [gone] = s.entries.splice(idx, 1);
+  save(); renderAll();
+  toast("Entry deleted", () => { s.entries.splice(idx, 0, gone); save(); renderAll(); });
+}
+
+function entryHTML(e, sid, pr) {
+  return `<div class="entry"><div><div class="name">${esc(e.exercise)}${pr ? '<span class="pr">PR</span>' : ""}</div><div>${pills(e)}</div></div>
+    <button class="x" data-s="${sid}" data-e="${e.id}" aria-label="Delete">${ICON_X}</button></div>`;
+}
+function isPR(e, date) {
+  if (e.kg == null) return false;
+  const before = allEntries().filter(x => x.exercise === e.exercise && x.kg != null && x.date < date);
+  return before.length > 0 && before.every(x => x.kg < e.kg);
+}
+
+function renderToday() {
+  const t = todaySessions();
+  $("tiles").innerHTML = PARTS.map(p => {
+    const s = t.find(x => x.part === p);
+    const n = s ? s.entries.length : 0;
+    const cls = (active() && active().part === p ? "active " : "") + (s ? "has" : "");
+    return `<button class="tile ${cls}" data-part="${p}">${p}<small>${s ? n + (n === 1 ? " exercise" : " exercises") : "tap to start"}</small></button>`;
+  }).join("");
+
+  const a = active();
+  $("title").innerHTML = a ? `${esc(a.part)} <em>Day</em>` : `Iron <em>Log</em>`;
+  $("chips").innerHTML = a ? (PLAN[a.part] || []).map(n => `<button class="chip" data-ex="${esc(n)}">${esc(n)}</button>`).join("") : "";
+  if (!$("micLabel").dataset.busy) idleLabel();
+
+  const filled = t.filter(s => s.entries.length);
+  $("todayList").innerHTML = filled.length ? filled.map(s => `<div class="group"><div class="grouphead"><b>${esc(s.part)}</b><span>${s.entries.length} logged</span></div>
+      ${s.entries.slice().reverse().map(e => entryHTML(e, s.id, isPR(e, s.date))).join("")}</div>`).join("")
+    : `<div class="empty">Nothing logged yet.<br>Choose a body part, then tap the mic.</div>`;
+}
+
+function renderHist() {
+  const f = $("filter").value.toLowerCase().trim();
+  const list = sessions.filter(s => s.entries.length && (!f || s.part.toLowerCase().includes(f) || s.entries.some(e => e.exercise.includes(f))))
+    .sort((a, b) => b.date.localeCompare(a.date));
+  if (!list.length) { $("histList").innerHTML = `<div class="empty" style="margin-top:18px">No workouts found.</div>`; return; }
+  $("histList").innerHTML = list.map(s => {
+    const d = new Date(s.date + "T00:00:00");
+    const label = s.date === todayStr() ? "Today" : d.toLocaleDateString("en-IN", { weekday:"short", day:"numeric", month:"short", year:"numeric" });
+    const es = f && !s.part.toLowerCase().includes(f) ? s.entries.filter(e => e.exercise.includes(f)) : s.entries;
+    return `<h2>${label} <span class="date-badge">${s.date}</span></h2><div class="group"><div class="grouphead"><b>${esc(s.part)}</b><span>${s.entries.length} ${s.entries.length===1?'exercise':'exercises'}</span></div>
+      ${es.map(e => entryHTML(e, s.id, false)).join("")}</div>`;
+  }).join("");
+}
+
+function renderProg() {
+  const all = allEntries().filter(e => e.kg != null);
+  const names = [...new Set(all.map(e => e.exercise))].sort();
+  const sel = $("exSel"), cur = sel.value;
+  sel.innerHTML = names.length ? names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("") : "<option>No data yet</option>";
+  if (names.includes(cur)) sel.value = cur;
+  if (!names.length) { $("chartBox").innerHTML = `<div class="empty" style="margin-top:14px">Log exercises with weights to see your progress.</div>`; $("kpis").innerHTML = ""; return; }
+  const byDay = {};
+  all.filter(e => e.exercise === sel.value).forEach(e => { byDay[e.date] = Math.max(byDay[e.date] || 0, e.kg); });
+  const pts = Object.entries(byDay).sort(([a], [b]) => a.localeCompare(b)), vals = pts.map(p => p[1]);
+  const W = 600, H = 210, P = 30, min = Math.min(...vals), max = Math.max(...vals), span = (max - min) || 1;
+  const x = i => pts.length === 1 ? W / 2 : P + i * (W - 2 * P) / (pts.length - 1);
+  const y = v => H - P - ((v - min) / span) * (H - 2 * P);
+  const line = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join(" ");
+  const dots = pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p[1])}" r="5" fill="var(--gold)"/>`).join("");
+  const labs = pts.map((p, i) => (pts.length <= 8 || i % Math.ceil(pts.length / 8) === 0) ? `<text x="${x(i)}" y="${y(p[1]) - 12}" fill="var(--mut)" font-size="12" text-anchor="middle">${p[1]}</text>` : "").join("");
+  $("chartBox").innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}" style="stroke:none;stroke-width:0" role="img" aria-label="Progress chart">
+    <line x1="${P}" y1="${H - P}" x2="${W - P}" y2="${H - P}" stroke="var(--line)" style="stroke-width:1"/>
+    <path d="${line}" fill="none" stroke="var(--gold)" style="stroke-width:3" stroke-linejoin="round" stroke-linecap="round"/>${dots}${labs}</svg>`;
+  const ch = vals[vals.length - 1] - vals[0];
+  $("kpis").innerHTML = `<div class="kpi"><span>Best</span><b>${max} kg</b></div><div class="kpi"><span>Latest</span><b>${vals[vals.length - 1]} kg</b></div>
+    <div class="kpi"><span>Change</span><b style="color:${ch >= 0 ? "var(--ok)" : "var(--bad)"}">${ch >= 0 ? "+" : ""}${ch} kg</b></div>`;
+}
+function renderAll() { renderToday(); renderHist(); renderProg(); }
+
+document.addEventListener("click", ev => {
+  const x = ev.target.closest(".x"); if (x) return removeEntry(x.dataset.s, x.dataset.e);
+  const tile = ev.target.closest(".tile");
+  if (tile) { startSession(tile.dataset.part); toast(tile.dataset.part + " session ready"); return; }
+  const chip = ev.target.closest(".chip");
+  if (chip) {
+    const ex = chip.dataset.ex; $("text").value = ex + " "; $("text").focus();
+    const l = lastFor(ex);
+    $("hint").innerHTML = l ? `Last time: <b>${[l.kg != null && l.kg + " kg", l.reps != null && l.reps + " reps", l.sets != null && l.sets + " sets", l.sec != null && l.sec + " sec"].filter(Boolean).join(" · ")}</b>` : "First time logging this one.";
+  }
+});
+$("add").onclick = () => handleText($("text").value);
+$("text").addEventListener("keydown", e => { if (e.key === "Enter") handleText($("text").value); });
+$("filter").oninput = renderHist;
+$("exSel").onchange = renderProg;
+
+function exportCSV() {
+  const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const rows = sessions.flatMap(s => s.entries.map(e => [s.date, q(s.part), q(e.exercise), e.kg ?? "", e.reps ?? "", e.sets ?? "", e.sec ?? ""].join(",")));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([["date,body_part,exercise,kg,reps,sets,sec", ...rows].join("\n")], { type:"text/csv" }));
+  a.download = "iron-log-" + todayStr() + ".csv"; a.click();
+}
+$("csv").onclick = $("csv2").onclick = exportCSV;
+$("wipe").onclick = () => { if (sessions.length && confirm("Delete ALL records? Export a CSV first if you want a backup.")) { sessions = []; activeId = null; save(); renderAll(); toast("All records deleted"); } };
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x === b));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "v-" + b.dataset.v));
+  if (b.dataset.v === "prog") renderProg();
+  window.scrollTo(0, 0);
+});
+try { const l = localStorage.getItem("iron-lang"); if (l) $("lang").value = l; } catch {}
+$("lang").onchange = () => { try { localStorage.setItem("iron-lang", $("lang").value); } catch {} };
+
+/* ---------- voice ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false;
+if (!SR) {
+  $("mic").disabled = true;
+  setLabel("Voice works in Chrome or Edge. You can still type below.");
+  $("micLabel").dataset.busy = "1";
+} else {
+  $("mic").onclick = () => {
+    if (listening) { rec.stop(); return; }
+    rec = new SR(); rec.lang = $("lang").value; rec.interimResults = true;
+    rec.onstart = () => { listening = true; $("micLabel").dataset.busy = "1"; $("mic").classList.add("on"); setLabel("Listening…"); };
+    rec.onend = () => { listening = false; $("mic").classList.remove("on"); delete $("micLabel").dataset.busy; };
+    rec.onerror = e => {
+      setLabel(({ "not-allowed":"Microphone is blocked. Tap the lock icon in the address bar and allow it.", "no-speech":"Didn't hear anything. Try again.", "network":"Voice needs an internet connection." })[e.error] || "Mic error: " + e.error);
+      $("micLabel").dataset.busy = "1";
+    };
+    rec.onresult = e => {
+      let txt = "", fin = false;
+      for (const r of e.results) { txt += r[0].transcript; if (r.isFinal) fin = true; }
+      setLabel(`<span class="heard">“${esc(txt)}”</span>`);
+      if (fin) { $("text").value = txt; delete $("micLabel").dataset.busy; handleText(txt); }
+    };
+    rec.start();
+  };
+}
+
+$("today").textContent = new Date().toLocaleDateString("en-IN", { weekday:"long", day:"numeric", month:"long", year:"numeric" });
+renderAll();
+</script>
+</body>
+</html>

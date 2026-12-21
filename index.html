@@ -401,7 +401,8 @@ if (!SR) {
     if (listening) { rec.stop(); return; }
     rec = new SR(); rec.lang = $("lang").value; rec.interimResults = true;
     rec.onstart = () => { listening = true; $("micLabel").dataset.busy = "1"; $("mic").classList.add("on"); setLabel("Listening…"); };
-    rec.onend = () => { listening = false; $("mic").classList.remove("on"); delete $("micLabel").dataset.busy; };
+    rec.onend = () => { listening = false; $("mic").classList.remove("on");
+     delete $("micLabel").dataset.busy; };
     rec.onerror = e => {
       setLabel(({ "not-allowed":"Microphone is blocked. Tap the lock icon in the address bar and allow it.", "no-speech":"Didn't hear anything. Try again.", "network":"Voice needs an internet connection." })[e.error] || "Mic error: " + e.error);
       $("micLabel").dataset.busy = "1";
@@ -418,6 +419,95 @@ if (!SR) {
 
 $("today").textContent = new Date().toLocaleDateString("en-IN", { weekday:"long", day:"numeric", month:"long", year:"numeric" });
 renderAll();
+</script>
+<!-- IRON LOG ADD-ON: paste this whole block just above </body> -->
+<style>
+  .qstep { display:grid; grid-template-columns:64px 48px 1fr 48px; gap:8px; align-items:center; margin-top:10px; color:var(--mut); }
+  .qstep input { text-align:center; font-weight:700; }
+  .qstep button { height:48px; padding:0; font-size:22px; }
+  #qnew { display:none; margin-top:10px; }
+</style>
+<script>
+(() => {
+  const MORE = {
+    Chest:["bench press","incline bench press","decline press","dumbbell press","machine chest press","dumbbell fly","push ups","dips"],
+    Back:["pull ups","barbell row","dumbbell row","t-bar row","deadlift","back extension"],
+    Legs:["squat","hack squat","lunges","bulgarian split squat","hip thrust"],
+    Shoulders:["dumbbell shoulder press","arnold press","lateral raise","front raise","upright row","shrugs"],
+    Arms:["barbell curl","dumbbell curl","preacher curl","skull crusher","close grip bench press"],
+    Core:["crunches","leg raise","russian twist"]
+  };
+  const LABEL = { kg:["Weight kg",2.5,20], reps:["Reps",1,10], sets:["Sets",1,3], sec:["Seconds",5,30] };
+  let custom = {};
+  try { custom = JSON.parse(localStorage.getItem("iron-custom")) || {}; } catch {}
+
+  const box = document.createElement("div");
+  box.innerHTML = `<select id="qex" style="margin-top:16px" aria-label="Exercise"></select>
+    <div class="row2" id="qnew"><input id="qname" placeholder="New exercise name"><button class="btn" id="qadd">Add</button></div>
+    <div id="qsteps"></div>
+    <button class="btn" id="qsave" style="width:100%;height:50px;margin-top:12px">Save exercise</button>`;
+  $("mic").closest(".card").appendChild(box);
+
+  const list = p => [...new Set([...PLAN[p], ...MORE[p], ...(custom[p] || []), ...allEntries().filter(e => e.part === p).map(e => e.exercise)])];
+  const picked = () => $("qex").value.split("|");
+  let lastPart;
+
+  function steps() {
+    const [part, ex] = picked();
+    $("qnew").style.display = ex === "+" ? "flex" : "none";
+    $("qsave").disabled = ex === "+";
+    const keys = ex === "+" ? [] : /plank|farmers/.test(ex) ? ["kg","sec","sets"] : ["kg","reps","sets"];
+    const prev = lastFor(ex);
+    $("qsteps").innerHTML = keys.map(k => `<div class="qstep"><span>${LABEL[k][0]}</span><button class="btn ghost" data-q="-1">−</button><input id="q_${k}" data-k="${k}" type="number" min="0" step="any" inputmode="decimal" value="${prev ? prev[k] ?? "" : LABEL[k][2]}"><button class="btn ghost" data-q="1">+</button></div>`).join("");
+  }
+  function options(want) {
+    const part = active() && PARTS.includes(active().part) ? active().part : null;
+    const old = $("qex").value;
+    const order = part ? [part, ...PARTS.filter(p => p !== part)] : PARTS;
+    $("qex").innerHTML = order.map(p => `<optgroup label="${p}">${list(p).map(n => `<option value="${esc(p + "|" + n)}">${esc(n)}</option>`).join("")}<option value="${p}|+">➕ Add new ${p} exercise</option></optgroup>`).join("");
+    const keep = want || (part === lastPart ? old : "");
+    if (keep) $("qex").value = keep;
+    if (!$("qex").value) $("qex").selectedIndex = 0;
+    lastPart = part;
+    if ($("qex").value !== old || !$("qsteps").innerHTML) steps();
+  }
+
+  const original = renderAll;
+  renderAll = () => { original(); options(); };
+
+  $("qex").onchange = steps;
+  $("qadd").onclick = () => {
+    const [part] = picked(), name = $("qname").value.trim().toLowerCase().replace(/[|+]/g, "");
+    if (!name) return;
+    if (!list(part).includes(name)) {
+      (custom[part] = custom[part] || []).push(name);
+      try { localStorage.setItem("iron-custom", JSON.stringify(custom)); } catch {}
+    }
+    $("qname").value = "";
+    options(part + "|" + name); steps();
+  };
+  box.addEventListener("click", ev => {
+    const b = ev.target.closest("[data-q]"); if (!b) return;
+    const i = b.parentNode.querySelector("input");
+    i.value = Math.max(0, +((+i.value || 0) + LABEL[i.dataset.k][1] * b.dataset.q).toFixed(2));
+  });
+  $("qsave").onclick = () => {
+    const [part, ex] = picked();
+    const e = { exercise:ex, kg:null, reps:null, sets:null, sec:null };
+    box.querySelectorAll("[data-k]").forEach(i => { const n = parseFloat(i.value); if (n > 0) e[i.dataset.k] = n; });
+    if ([e.kg, e.reps, e.sets, e.sec].every(v => v == null)) return toast("Enter at least one number");
+    const best = bestKg(ex), pr = e.kg != null && best > 0 && e.kg > best;
+    const s = startSession(part);
+    s.entries.push({ id:uid(), ...e });
+    save(); renderAll(); options(part + "|" + ex); steps();
+    toast(pr ? `New personal record: ${ex} ${e.kg} kg` : `Saved to ${part}: ${ex}`);
+  };
+  $("chips").addEventListener("click", ev => {
+    const c = ev.target.closest(".chip");
+    if (c && active()) { $("qex").value = active().part + "|" + c.dataset.ex; steps(); }
+  });
+  options();
+})();
 </script>
 </body>
 </html>

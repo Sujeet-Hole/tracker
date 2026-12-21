@@ -16,23 +16,34 @@
     --serif:"Playfair Display", Georgia, serif;
     --sans:Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
+  body.theme-partner {
+    --bg:#fdf5f7; --surface:#ffffff; --surface2:#f9e9ee; --line:#f0d5de;
+    --fg:#241319; --mut:#8a6571; --gold:#d4577d; --gold-ink:#ffffff;
+    --bad:#c9364a; --ok:#2e8f62;
+  }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body { margin:0; background:var(--bg); color:var(--fg); }
+  html,body { margin:0; background:var(--bg); color:var(--fg); transition:background .25s, color .25s; }
   body { font:15px/1.45 var(--sans); padding:calc(20px + env(safe-area-inset-top)) 18px calc(104px + env(safe-area-inset-bottom)); max-width:560px; margin:0 auto; -webkit-font-smoothing:antialiased; }
   svg { width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 
-  header { margin-bottom:22px; }
+  header { margin-bottom:16px; }
   .eyebrow { color:var(--mut); font-size:12px; letter-spacing:.14em; text-transform:uppercase; }
   h1 { font-family:var(--serif); font-size:30px; margin:4px 0 0; letter-spacing:-.3px; font-weight:700; }
   h1 em { color:var(--gold); font-style:normal; }
   h2 { font-size:11px; text-transform:uppercase; letter-spacing:.16em; color:var(--mut); margin:28px 2px 12px; font-weight:600; }
 
+  .profiles { display:flex; gap:8px; margin-top:14px; }
+  .profile-btn { flex:1; display:flex; align-items:center; justify-content:center; gap:8px; padding:11px 12px; border-radius:14px; border:1px solid var(--line); background:var(--surface); color:var(--fg); font:inherit; font-weight:600; font-size:14px; cursor:pointer; transition:.15s; }
+  .profile-btn .dot { width:10px; height:10px; border-radius:50%; background:var(--line); }
+  .profile-btn.active { border-color:var(--gold); background:color-mix(in srgb, var(--gold) 12%, var(--surface)); color:var(--gold); }
+  .profile-btn.active .dot { background:var(--gold); }
+
   .view { display:none; } .view.active { display:block; animation:fade .25s ease; }
   @keyframes fade { from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:none} }
 
-  .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
-  .tile { background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:16px 10px 14px; color:var(--fg); font:inherit; font-weight:600; cursor:pointer; text-align:center; transition:.15s; }
-  .tile small { display:block; color:var(--mut); font-weight:500; font-size:11px; margin-top:3px; }
+  .tiles { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .tile { background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:14px 6px 12px; color:var(--fg); font:inherit; font-weight:600; cursor:pointer; text-align:center; transition:.15s; font-size:13px; }
+  .tile small { display:block; color:var(--mut); font-weight:500; font-size:10px; margin-top:3px; line-height:1.2; }
   .tile:active { transform:scale(.97); }
   .tile.has { border-color:color-mix(in srgb, var(--gold) 45%, var(--line)); }
   .tile.active { background:var(--gold); color:var(--gold-ink); border-color:var(--gold); }
@@ -84,7 +95,7 @@
   .kpi b { font-family:var(--serif); font-size:20px; }
   .note { color:var(--mut); font-size:13px; margin:12px 2px 0; }
 
-  nav { position:fixed; left:0; right:0; bottom:0; margin:auto; max-width:560px; background:color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter:blur(14px); border-top:1px solid var(--line); display:flex; padding:8px 10px calc(8px + env(safe-area-inset-bottom)); }
+  nav { position:fixed; left:0; right:0; bottom:0; margin:auto; max-width:560px; background:color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter:blur(14px); border-top:1px solid var(--line); display:flex; padding:8px 10px calc(8px + env(safe-area-inset-bottom)); z-index:5; }
   nav button { flex:1; background:none; border:0; color:var(--mut); font:inherit; font-size:11px; letter-spacing:.06em; padding:6px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:3px; }
   nav button.active { color:var(--gold); font-weight:600; }
 
@@ -93,6 +104,13 @@
   #toast button { background:none; border:0; color:var(--gold); font:inherit; font-weight:700; cursor:pointer; letter-spacing:.06em; }
 
   .date-badge { display:inline-block; font-size:12px; color:var(--mut); background:var(--surface2); padding:2px 10px; border-radius:999px; margin-left:8px; }
+
+  .qstep { display:grid; grid-template-columns:80px 44px 1fr 44px; gap:8px; align-items:center; margin-top:10px; color:var(--mut); }
+  .qstep span { font-size:12px; letter-spacing:.04em; }
+  .qstep input { text-align:center; font-weight:700; }
+  .qstep button { height:44px; padding:0; font-size:20px; }
+  #qnew { display:none; margin-top:10px; }
+  #qex { text-transform:capitalize; }
 </style>
 </head>
 <body>
@@ -100,6 +118,10 @@
 <header>
   <div class="eyebrow" id="today"></div>
   <h1 id="title">Iron <em>Log</em></h1>
+  <div class="profiles">
+    <button class="profile-btn active" data-profile="sujeet"><span class="dot"></span>Sujeet</button>
+    <button class="profile-btn" data-profile="partner"><span class="dot"></span>Partner</button>
+  </div>
 </header>
 
 <section id="v-today" class="view active">
@@ -153,10 +175,14 @@
   </div>
   <h2>Data</h2>
   <div class="card">
-    <p class="note" style="margin-top:0">Your records are stored only in this browser. Clearing browser data erases them, so export a CSV regularly.</p>
+    <p class="note" style="margin-top:0">Records are stored separately for Sujeet and Partner. Export CSV regularly as backup. Import restores from backup.</p>
     <div class="row2" style="margin-top:14px">
       <button id="csv2" class="btn ghost" style="flex:1">Export CSV</button>
-      <button id="wipe" class="btn ghost" style="flex:1;color:var(--bad)">Delete all</button>
+      <button id="csvImport" class="btn ghost" style="flex:1">Import CSV</button>
+    </div>
+    <input type="file" id="csvFile" accept=".csv" hidden>
+    <div class="row2" style="margin-top:8px">
+      <button id="wipe" class="btn ghost" style="flex:1;color:var(--bad)">Delete active profile</button>
     </div>
   </div>
 </section>
@@ -171,46 +197,72 @@
 <div id="toast"><span id="toastMsg"></span><button id="undo" hidden>UNDO</button></div>
 
 <script>
-const KEY = "iron-log-v2", OLD = "gym-voice-tracker-v1";
+const KEY_BASE = "iron-log-v4-";
+const PROFILE_NAMES = { sujeet:"Sujeet", partner:"Partner" };
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const todayStr = () => new Date().toLocaleDateString("en-CA");
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const ICON_X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
-const PARTS = ["Chest", "Back", "Legs", "Shoulders", "Arms", "Core"];
+const PARTS = ["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Cardio", "HIIT"];
 const PART_WORDS = { chest:"Chest", back:"Back", leg:"Legs", legs:"Legs", shoulder:"Shoulders", shoulders:"Shoulders",
-                     arm:"Arms", arms:"Arms", bicep:"Arms", biceps:"Arms", tricep:"Arms", triceps:"Arms", core:"Core", abs:"Core", ab:"Core" };
+                     arm:"Arms", arms:"Arms", bicep:"Arms", biceps:"Arms", tricep:"Arms", triceps:"Arms", core:"Core", abs:"Core", ab:"Core",
+                     cardio:"Cardio", hiit:"HIIT", interval:"HIIT" };
 const PLAN = {
   Chest:["incline press","flat multi press","pec dec","cable crossover","cable crunch"],
   Back:["lat pulldown","seated cable row","chest supported row","straight arm pulldown","face pull"],
   Legs:["leg press","romanian deadlift","leg curl","leg extension","calf raise"],
   Shoulders:["shoulder press","cable lateral raise","reverse pec dec","plank"],
   Arms:["triceps pushdown","overhead triceps extension","incline curl","hammer curl","wrist curl","farmers walk"],
-  Core:["cable crunch","hanging knee raise","ab wheel","pallof press","plank"]
+  Core:["cable crunch","hanging knee raise","ab wheel","pallof press","plank"],
+  Cardio:["treadmill","cycle","elliptical","rower","stairs","walk"],
+  HIIT:["hiit session","sprint intervals","burpees","jump rope"]
+};
+const MORE = {
+  Chest:["bench press","incline bench press","decline press","dumbbell press","machine chest press","dumbbell fly","push ups","dips"],
+  Back:["pull ups","barbell row","dumbbell row","t-bar row","deadlift","back extension"],
+  Legs:["squat","hack squat","lunges","bulgarian split squat","hip thrust"],
+  Shoulders:["dumbbell shoulder press","arnold press","lateral raise","front raise","upright row","shrugs"],
+  Arms:["barbell curl","dumbbell curl","preacher curl","skull crusher","close grip bench press"],
+  Core:["crunches","leg raise","russian twist"],
+  Cardio:["treadmill","cycle","elliptical","rower","stairs","walk"],
+  HIIT:["hiit session","sprint intervals","burpees","jump rope"]
 };
 
-function load() {
-  try {
-    const v2 = JSON.parse(localStorage.getItem(KEY)); if (v2) return v2;
-    const old = JSON.parse(localStorage.getItem(OLD)) || [];
-    const byDate = {};
-    old.forEach(e => {
-      (byDate[e.date] = byDate[e.date] || { id:uid(), date:e.date, part:"Other", entries:[] }).entries.push({
-        id:uid(), exercise:e.exercise, kg:e.kg, reps:e.reps, sets:e.sets, sec:e.sec
-      });
-    });
-    return Object.values(byDate);
-  } catch { return []; }
-}
-let sessions = load();
-let activeId = null;
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(sessions)); } catch {} };
+const FIELDS = {
+  Cardio: { speed:["Speed km/h",0.5,8], incline:["Incline %",0.5,0], min:["Time min",1,20] },
+  HIIT:   { min:["Duration min",1,15], rounds:["Rounds",1,6], work:["Work sec",5,30], rest:["Rest sec",5,30] },
+  _gym:   { kg:["Weight kg",2.5,20], reps:["Reps",1,10], sets:["Sets",1,3] },
+  _hold:  { kg:["Weight kg",2.5,0], sec:["Seconds",5,30], sets:["Sets",1,3] }
+};
 
+let profile = localStorage.getItem("iron-profile") || "sujeet";
+let sessions = [];
+let activeId = null;
+let custom = {};
+try { custom = JSON.parse(localStorage.getItem("iron-custom-" + profile)) || {}; } catch {}
+
+function keyFor(p) { return KEY_BASE + p; }
+function loadFor(p) {
+  try {
+    const data = JSON.parse(localStorage.getItem(keyFor(p)));
+    if (Array.isArray(data)) return data;
+  } catch {}
+  return [];
+}
+const save = () => { try { localStorage.setItem(keyFor(profile), JSON.stringify(sessions)); } catch {} };
+
+function applyTheme() {
+  document.body.classList.toggle("theme-partner", profile === "partner");
+  document.querySelector('meta[name="theme-color"]').setAttribute("content", profile === "partner" ? "#fdf5f7" : "#f6f3ec");
+}
+function setActiveDefault() {
+  const t = todaySessions();
+  activeId = t.length ? t[t.length - 1].id : null;
+}
 const todaySessions = () => sessions.filter(s => s.date === todayStr());
 const active = () => sessions.find(s => s.id === activeId) || null;
-function setActiveDefault() { const t = todaySessions(); activeId = t.length ? t[t.length - 1].id : null; }
-setActiveDefault();
 
 function startSession(part) {
   let s = todaySessions().find(x => x.part === part);
@@ -222,13 +274,26 @@ function startSession(part) {
 function parse(t) {
   t = t.toLowerCase().replace(/,/g, " ").trim();
   const num = "(\\d+(?:\\.\\d+)?)";
-  const U = { kg:"kg|kgs|kilo|kilos|kilogram|किलो|केजी", reps:"reps|rep|repetitions|रेप्स|रेप", sets:"sets|set|सेट|सेट्स", sec:"sec|secs|seconds|second|सेकंड" };
+  const U = {
+    kg:"kg|kgs|kilo|kilos|kilogram|किलो|केजी",
+    reps:"reps|rep|repetitions|रेप्स|रेप",
+    sets:"sets|set|सेट|सेट्स",
+    sec:"sec|secs|seconds|second|सेकंड",
+    speed:"speed|kmh|km/h",
+    incline:"incline",
+    min:"min|mins|minutes|minute|मिनट",
+    rounds:"rounds|round",
+    work:"work",
+    rest:"rest"
+  };
   const grab = u => { const m = t.match(new RegExp(num + "\\s*(?:" + U[u] + ")(?![a-z])")); return m ? parseFloat(m[1]) : null; };
   const kg = grab("kg"), reps = grab("reps"), sets = grab("sets"), sec = grab("sec");
+  const speed = grab("speed"), incline = grab("incline"), min = grab("min");
+  const rounds = grab("rounds"), work = grab("work"), rest = grab("rest");
   const all = Object.values(U).join("|");
   const name = t.replace(new RegExp(num + "\\s*(?:" + all + ")(?![a-z])", "g"), " ").replace(/\d+(?:\.\d+)?/g, " ").replace(/\s+/g, " ").trim();
-  if (!name || (kg == null && reps == null && sets == null && sec == null)) return null;
-  return { exercise:name, kg, reps, sets, sec };
+  if (!name || (kg == null && reps == null && sets == null && sec == null && speed == null && incline == null && min == null && rounds == null && work == null && rest == null)) return null;
+  return { exercise:name, kg, reps, sets, sec, speed, incline, min, rounds, work, rest };
 }
 function detectPart(t) {
   const words = t.toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/).filter(Boolean);
@@ -238,8 +303,12 @@ function detectPart(t) {
   return words.every(w => PART_WORDS[w] || filler.has(w)) ? PART_WORDS[hit] : null;
 }
 
-const pills = e => [e.kg != null && e.kg + " kg", e.reps != null && e.reps + " reps", e.sets != null && e.sets + " sets", e.sec != null && e.sec + " sec"]
-  .filter(Boolean).map(x => `<span class="pill">${x}</span>`).join("");
+const pills = e => [
+  e.kg != null && e.kg + " kg", e.reps != null && e.reps + " reps", e.sets != null && e.sets + " sets", e.sec != null && e.sec + " sec",
+  e.speed != null && e.speed + " km/h", e.incline != null && e.incline + "%", e.min != null && e.min + " min",
+  e.rounds != null && e.rounds + " rounds", e.work != null && e.work + "s work", e.rest != null && e.rest + "s rest"
+].filter(Boolean).map(x => `<span class="pill">${x}</span>`).join("");
+
 const allEntries = () => sessions.flatMap(s => s.entries.map(e => ({ ...e, date:s.date, part:s.part })));
 const bestKg = ex => Math.max(0, ...allEntries().filter(e => e.exercise === ex && e.kg != null).map(e => e.kg));
 function lastFor(ex) {
@@ -301,7 +370,7 @@ function renderToday() {
     const s = t.find(x => x.part === p);
     const n = s ? s.entries.length : 0;
     const cls = (active() && active().part === p ? "active " : "") + (s ? "has" : "");
-    return `<button class="tile ${cls}" data-part="${p}">${p}<small>${s ? n + (n === 1 ? " exercise" : " exercises") : "tap to start"}</small></button>`;
+    return `<button class="tile ${cls}" data-part="${p}">${p}<small>${s ? n + " logged" : "tap"}</small></button>`;
   }).join("");
 
   const a = active();
@@ -365,6 +434,23 @@ document.addEventListener("click", ev => {
     $("hint").innerHTML = l ? `Last time: <b>${[l.kg != null && l.kg + " kg", l.reps != null && l.reps + " reps", l.sets != null && l.sets + " sets", l.sec != null && l.sec + " sec"].filter(Boolean).join(" · ")}</b>` : "First time logging this one.";
   }
 });
+
+/* Profile switch */
+document.querySelectorAll(".profile-btn").forEach(btn => btn.onclick = () => {
+  profile = btn.dataset.profile;
+  try { localStorage.setItem("iron-profile", profile); } catch {}
+  document.querySelectorAll(".profile-btn").forEach(b => b.classList.toggle("active", b === btn));
+  applyTheme();
+  try { custom = JSON.parse(localStorage.getItem("iron-custom-" + profile)) || {}; } catch { custom = {}; }
+  sessions = loadFor(profile);
+  activeId = null;
+  setActiveDefault();
+  save();
+  renderAll();
+  if (typeof options === "function") options();
+  toast(PROFILE_NAMES[profile] + "'s data loaded");
+});
+
 $("add").onclick = () => handleText($("text").value);
 $("text").addEventListener("keydown", e => { if (e.key === "Enter") handleText($("text").value); });
 $("filter").oninput = renderHist;
@@ -372,13 +458,55 @@ $("exSel").onchange = renderProg;
 
 function exportCSV() {
   const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const rows = sessions.flatMap(s => s.entries.map(e => [s.date, q(s.part), q(e.exercise), e.kg ?? "", e.reps ?? "", e.sets ?? "", e.sec ?? ""].join(",")));
+  const rows = sessions.flatMap(s => s.entries.map(e => [s.date, q(s.part), q(e.exercise), e.kg ?? "", e.reps ?? "", e.sets ?? "", e.sec ?? "", e.speed ?? "", e.incline ?? "", e.min ?? "", e.rounds ?? "", e.work ?? "", e.rest ?? ""].join(",")));
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([["date,body_part,exercise,kg,reps,sets,sec", ...rows].join("\n")], { type:"text/csv" }));
-  a.download = "iron-log-" + todayStr() + ".csv"; a.click();
+  a.href = URL.createObjectURL(new Blob([["date,body_part,exercise,kg,reps,sets,sec,speed,incline,min,rounds,work,rest", ...rows].join("\n")], { type:"text/csv" }));
+  a.download = `iron-log-${profile}-` + todayStr() + ".csv"; a.click();
 }
 $("csv").onclick = $("csv2").onclick = exportCSV;
-$("wipe").onclick = () => { if (sessions.length && confirm("Delete ALL records? Export a CSV first if you want a backup.")) { sessions = []; activeId = null; save(); renderAll(); toast("All records deleted"); } };
+
+/* CSV IMPORT */
+$("csvImport").onclick = () => $("csvFile").click();
+$("csvFile").onchange = e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const text = ev.target.result;
+    const lines = text.split("\n").filter(Boolean);
+    if (lines.length < 2) return toast("CSV is empty");
+    const newSessions = [];
+    const byDatePart = {};
+    lines.slice(1).forEach(line => {
+      const cols = line.match(/(".*?"|[^,]+)(?=,|$)/g)?.map(c => c.replace(/^"|"$/g, "").replace(/""/g, '"')) || [];
+      if (cols.length < 3) return;
+      const [date, part, exercise, kg, reps, sets, sec, speed, incline, min, rounds, work, rest] = cols;
+      const key = date + "|" + part;
+      if (!byDatePart[key]) {
+        byDatePart[key] = { id: uid(), date, part, entries: [] };
+        newSessions.push(byDatePart[key]);
+      }
+      byDatePart[key].entries.push({
+        id: uid(), exercise,
+        kg: kg ? +kg : null, reps: reps ? +reps : null, sets: sets ? +sets : null, sec: sec ? +sec : null,
+        speed: speed ? +speed : null, incline: incline ? +incline : null, min: min ? +min : null,
+        rounds: rounds ? +rounds : null, work: work ? +work : null, rest: rest ? +rest : null
+      });
+    });
+    if (!newSessions.length) return toast("No data found in CSV");
+    const existing = loadFor(profile);
+    const merged = [...existing, ...newSessions];
+    localStorage.setItem(keyFor(profile), JSON.stringify(merged));
+    sessions = merged;
+    setActiveDefault();
+    renderAll();
+    toast("CSV imported!");
+    e.target.value = "";
+  };
+  reader.readAsText(file);
+};
+
+$("wipe").onclick = () => { if (sessions.length && confirm(`Delete ALL records for ${PROFILE_NAMES[profile]}?`)) { sessions = []; activeId = null; save(); renderAll(); toast(PROFILE_NAMES[profile] + "'s records deleted"); } };
 
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x === b));
@@ -401,8 +529,7 @@ if (!SR) {
     if (listening) { rec.stop(); return; }
     rec = new SR(); rec.lang = $("lang").value; rec.interimResults = true;
     rec.onstart = () => { listening = true; $("micLabel").dataset.busy = "1"; $("mic").classList.add("on"); setLabel("Listening…"); };
-    rec.onend = () => { listening = false; $("mic").classList.remove("on");
-     delete $("micLabel").dataset.busy; };
+    rec.onend = () => { listening = false; $("mic").classList.remove("on"); delete $("micLabel").dataset.busy; };
     rec.onerror = e => {
       setLabel(({ "not-allowed":"Microphone is blocked. Tap the lock icon in the address bar and allow it.", "no-speech":"Didn't hear anything. Try again.", "network":"Voice needs an internet connection." })[e.error] || "Mic error: " + e.error);
       $("micLabel").dataset.busy = "1";
@@ -418,98 +545,136 @@ if (!SR) {
 }
 
 $("today").textContent = new Date().toLocaleDateString("en-IN", { weekday:"long", day:"numeric", month:"long", year:"numeric" });
+
+/* ---------- part-wise exercise picker ---------- */
+const box = document.createElement("div");
+box.innerHTML = `<select id="qex" style="margin-top:16px" aria-label="Exercise"></select>
+  <div class="row2" id="qnew"><input id="qname" placeholder="New exercise name"><button class="btn" id="qadd">Add</button></div>
+  <div id="qsteps"></div>
+  <button class="btn" id="qsave" style="width:100%;height:50px;margin-top:12px">Save exercise</button>`;
+$("mic").closest(".card").appendChild(box);
+
+const listFor = p => [...new Set([
+  ...(PLAN[p] || []), ...(MORE[p] || []), ...(custom[p] || []),
+  ...allEntries().filter(e => e.part === p).map(e => e.exercise)
+])];
+const picked = () => $("qex").value.split("|");
+let lastPart = null;
+
+function fieldsFor(part, ex) {
+  if (part === "Cardio") return FIELDS.Cardio;
+  if (part === "HIIT") return FIELDS.HIIT;
+  if (/plank|farmers|hold/.test(ex)) return FIELDS._hold;
+  return FIELDS._gym;
+}
+function steps() {
+  const [part, ex] = picked();
+  if (!part) return;
+  $("qnew").style.display = ex === "+" ? "flex" : "none";
+  $("qsave").disabled = ex === "+";
+  const keys = ex === "+" ? [] : Object.keys(fieldsFor(part, ex));
+  const defs = fieldsFor(part, ex);
+  const prev = lastFor(ex);
+  $("qsteps").innerHTML = keys.map(k => `<div class="qstep"><span>${defs[k][0]}</span>
+    <button class="btn ghost" data-q="-1" data-k="${k}">−</button>
+    <input id="q_${k}" data-k="${k}" type="number" min="0" step="any" inputmode="decimal" value="${prev ? (prev[k] ?? "") : defs[k][2]}">
+    <button class="btn ghost" data-q="1" data-k="${k}">+</button></div>`).join("");
+}
+function options(want) {
+  const part = active() && PARTS.includes(active().part) ? active().part : PARTS[0];
+  const old = $("qex").value;
+  $("qex").innerHTML = listFor(part).map(n =>
+    `<option value="${esc(part + "|" + n)}">${esc(n)}</option>`
+  ).join("") + `<option value="${esc(part + "|+")}">➕ Add new ${part} exercise</option>`;
+  const keep = want || (part === lastPart ? old : "");
+  if (keep) $("qex").value = keep;
+  if (!$("qex").value) $("qex").selectedIndex = 0;
+  lastPart = part;
+  if ($("qex").value !== old || !$("qsteps").innerHTML) steps();
+}
+
+$("qex").onchange = steps;
+
+$("qadd").onclick = () => {
+  const [part] = picked();
+  const name = $("qname").value.trim().toLowerCase().replace(/[|+]/g, "");
+  if (!name) return;
+  if (!listFor(part).includes(name)) {
+    (custom[part] = custom[part] || []).push(name);
+    try { localStorage.setItem("iron-custom-" + profile, JSON.stringify(custom)); } catch {}
+  }
+  $("qname").value = "";
+  options(part + "|" + name);
+  steps();
+};
+
+box.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-q]"); if (!b) return;
+  const k = b.dataset.k;
+  const input = b.parentNode.querySelector("input");
+  const defs = fieldsFor(...picked());
+  const step = defs[k] ? defs[k][1] : 1;
+  input.value = Math.max(0, +((+input.value || 0) + step * +b.dataset.q).toFixed(2));
+});
+
+$("qsave").onclick = () => {
+  const [part, ex] = picked();
+  const e = { exercise:ex, kg:null, reps:null, sets:null, sec:null, speed:null, incline:null, min:null, rounds:null, work:null, rest:null };
+  box.querySelectorAll("[data-k]").forEach(i => {
+    const n = parseFloat(i.value);
+    if (!isNaN(n)) e[i.dataset.k] = n;
+  });
+  const hasValue = Object.entries(e).some(([k, v]) => k !== "exercise" && v != null);
+  if (!hasValue) return toast("Enter at least one number");
+  const best = bestKg(ex);
+  const pr = e.kg != null && best > 0 && e.kg > best;
+  const s = startSession(part);
+  s.entries.push({ id:uid(), ...e });
+  save(); renderAll();
+  options(part + "|" + ex); steps();
+  toast(pr ? `New personal record: ${ex} ${e.kg} kg` : `Saved to ${part}: ${ex}`);
+};
+
+$("chips").addEventListener("click", ev => {
+  const c = ev.target.closest(".chip");
+  if (c && active()) {
+    $("qex").value = active().part + "|" + c.dataset.ex;
+    steps();
+  }
+});
+
+/* ---------- AUTO MIGRATION ---------- */
+function migrateOldData() {
+  const oldKeys = ["iron-log-v2", "iron-log-v3", "iron-log-v4-sujeet", "iron-log-v4-partner"];
+  let found = false;
+  oldKeys.forEach(k => {
+    try {
+      const data = JSON.parse(localStorage.getItem(k));
+      if (Array.isArray(data) && data.length) {
+        const target = k.includes("partner") ? "partner" : "sujeet";
+        if (!localStorage.getItem(KEY_BASE + target)) {
+          localStorage.setItem(KEY_BASE + target, JSON.stringify(data));
+          found = true;
+        }
+      }
+    } catch {}
+  });
+  if (found) {
+    sessions = loadFor(profile);
+    setActiveDefault();
+    renderAll();
+    setTimeout(() => toast("Old data recovered!"), 600);
+  }
+}
+
+/* ---------- INIT ---------- */
+applyTheme();
+document.querySelectorAll(".profile-btn").forEach(b => b.classList.toggle("active", b.dataset.profile === profile));
+sessions = loadFor(profile);
+migrateOldData();
+setActiveDefault();
+options();
 renderAll();
 </script>
-<!-- IRON LOG ADD-ON: paste this whole block just above </body> -->
-<style>
-  .qstep { display:grid; grid-template-columns:64px 48px 1fr 48px; gap:8px; align-items:center; margin-top:10px; color:var(--mut); }
-  .qstep input { text-align:center; font-weight:700; }
-  .qstep button { height:48px; padding:0; font-size:22px; }
-  #qnew { display:none; margin-top:10px; }
-</style>
-<script>
-(() => {
-  const MORE = {
-    Chest:["bench press","incline bench press","decline press","dumbbell press","machine chest press","dumbbell fly","push ups","dips"],
-    Back:["pull ups","barbell row","dumbbell row","t-bar row","deadlift","back extension"],
-    Legs:["squat","hack squat","lunges","bulgarian split squat","hip thrust"],
-    Shoulders:["dumbbell shoulder press","arnold press","lateral raise","front raise","upright row","shrugs"],
-    Arms:["barbell curl","dumbbell curl","preacher curl","skull crusher","close grip bench press"],
-    Core:["crunches","leg raise","russian twist"]
-  };
-  const LABEL = { kg:["Weight kg",2.5,20], reps:["Reps",1,10], sets:["Sets",1,3], sec:["Seconds",5,30] };
-  let custom = {};
-  try { custom = JSON.parse(localStorage.getItem("iron-custom")) || {}; } catch {}
-
-  const box = document.createElement("div");
-  box.innerHTML = `<select id="qex" style="margin-top:16px" aria-label="Exercise"></select>
-    <div class="row2" id="qnew"><input id="qname" placeholder="New exercise name"><button class="btn" id="qadd">Add</button></div>
-    <div id="qsteps"></div>
-    <button class="btn" id="qsave" style="width:100%;height:50px;margin-top:12px">Save exercise</button>`;
-  $("mic").closest(".card").appendChild(box);
-
-  const list = p => [...new Set([...PLAN[p], ...MORE[p], ...(custom[p] || []), ...allEntries().filter(e => e.part === p).map(e => e.exercise)])];
-  const picked = () => $("qex").value.split("|");
-  let lastPart;
-
-  function steps() {
-    const [part, ex] = picked();
-    $("qnew").style.display = ex === "+" ? "flex" : "none";
-    $("qsave").disabled = ex === "+";
-    const keys = ex === "+" ? [] : /plank|farmers/.test(ex) ? ["kg","sec","sets"] : ["kg","reps","sets"];
-    const prev = lastFor(ex);
-    $("qsteps").innerHTML = keys.map(k => `<div class="qstep"><span>${LABEL[k][0]}</span><button class="btn ghost" data-q="-1">−</button><input id="q_${k}" data-k="${k}" type="number" min="0" step="any" inputmode="decimal" value="${prev ? prev[k] ?? "" : LABEL[k][2]}"><button class="btn ghost" data-q="1">+</button></div>`).join("");
-  }
-  function options(want) {
-    const part = active() && PARTS.includes(active().part) ? active().part : null;
-    const old = $("qex").value;
-    const order = part ? [part, ...PARTS.filter(p => p !== part)] : PARTS;
-    $("qex").innerHTML = order.map(p => `<optgroup label="${p}">${list(p).map(n => `<option value="${esc(p + "|" + n)}">${esc(n)}</option>`).join("")}<option value="${p}|+">➕ Add new ${p} exercise</option></optgroup>`).join("");
-    const keep = want || (part === lastPart ? old : "");
-    if (keep) $("qex").value = keep;
-    if (!$("qex").value) $("qex").selectedIndex = 0;
-    lastPart = part;
-    if ($("qex").value !== old || !$("qsteps").innerHTML) steps();
-  }
-
-  const original = renderAll;
-  renderAll = () => { original(); options(); };
-
-  $("qex").onchange = steps;
-  $("qadd").onclick = () => {
-    const [part] = picked(), name = $("qname").value.trim().toLowerCase().replace(/[|+]/g, "");
-    if (!name) return;
-    if (!list(part).includes(name)) {
-      (custom[part] = custom[part] || []).push(name);
-      try { localStorage.setItem("iron-custom", JSON.stringify(custom)); } catch {}
-    }
-    $("qname").value = "";
-    options(part + "|" + name); steps();
-  };
-  box.addEventListener("click", ev => {
-    const b = ev.target.closest("[data-q]"); if (!b) return;
-    const i = b.parentNode.querySelector("input");
-    i.value = Math.max(0, +((+i.value || 0) + LABEL[i.dataset.k][1] * b.dataset.q).toFixed(2));
-  });
-  $("qsave").onclick = () => {
-    const [part, ex] = picked();
-    const e = { exercise:ex, kg:null, reps:null, sets:null, sec:null };
-    box.querySelectorAll("[data-k]").forEach(i => { const n = parseFloat(i.value); if (n > 0) e[i.dataset.k] = n; });
-    if ([e.kg, e.reps, e.sets, e.sec].every(v => v == null)) return toast("Enter at least one number");
-    const best = bestKg(ex), pr = e.kg != null && best > 0 && e.kg > best;
-    const s = startSession(part);
-    s.entries.push({ id:uid(), ...e });
-    save(); renderAll(); options(part + "|" + ex); steps();
-    toast(pr ? `New personal record: ${ex} ${e.kg} kg` : `Saved to ${part}: ${ex}`);
-  };
-  $("chips").addEventListener("click", ev => {
-    const c = ev.target.closest(".chip");
-    if (c && active()) { $("qex").value = active().part + "|" + c.dataset.ex; steps(); }
-  });
-  options();
-})();
-</script>
 </body>
-
-
 </html>

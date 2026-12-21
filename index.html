@@ -156,11 +156,14 @@
 
 <section id="v-prog" class="view">
   <div class="card">
-    <select id="exSel"></select>
+    <div class="row2">
+      <select id="exSel"></select>
+      <select id="metricSel"></select>
+    </div>
     <div id="chartBox"></div>
     <div class="kpis" id="kpis"></div>
   </div>
-  <p class="note">The chart shows your heaviest weight for each day. A rising line means progress.</p>
+  <p class="note">The chart shows your best value for each day by selected metric. A rising line means progress.</p>
 </section>
 
 <section id="v-set" class="view">
@@ -236,6 +239,19 @@ const FIELDS = {
   _gym:   { kg:["Weight kg",2.5,20], reps:["Reps",1,10], sets:["Sets",1,3] },
   _hold:  { kg:["Weight kg",2.5,0], sec:["Seconds",5,30], sets:["Sets",1,3] }
 };
+
+const METRICS = [
+  { key:"kg", label:"Weight", unit:"kg" },
+  { key:"speed", label:"Speed", unit:"km/h" },
+  { key:"incline", label:"Incline", unit:"%" },
+  { key:"min", label:"Duration", unit:"min" },
+  { key:"rounds", label:"Rounds", unit:"rounds" },
+  { key:"work", label:"Work", unit:"sec" },
+  { key:"rest", label:"Rest", unit:"sec" },
+  { key:"reps", label:"Reps", unit:"reps" },
+  { key:"sets", label:"Sets", unit:"sets" },
+  { key:"sec", label:"Seconds", unit:"sec" }
+];
 
 let profile = localStorage.getItem("iron-profile") || "sujeet";
 let sessions = [];
@@ -399,14 +415,35 @@ function renderHist() {
 }
 
 function renderProg() {
-  const all = allEntries().filter(e => e.kg != null);
+  const all = allEntries();
   const names = [...new Set(all.map(e => e.exercise))].sort();
   const sel = $("exSel"), cur = sel.value;
   sel.innerHTML = names.length ? names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("") : "<option>No data yet</option>";
   if (names.includes(cur)) sel.value = cur;
-  if (!names.length) { $("chartBox").innerHTML = `<div class="empty" style="margin-top:14px">Log exercises with weights to see your progress.</div>`; $("kpis").innerHTML = ""; return; }
+  if (!names.length) {
+    $("metricSel").innerHTML = "";
+    $("chartBox").innerHTML = `<div class="empty" style="margin-top:14px">Log exercises to see your progress.</div>`;
+    $("kpis").innerHTML = "";
+    return;
+  }
+
+  const ex = sel.value;
+  const exEntries = all.filter(e => e.exercise === ex);
+  const availMetrics = METRICS.filter(m => exEntries.some(e => e[m.key] != null));
+  const mSel = $("metricSel"), curM = mSel.value;
+  mSel.innerHTML = availMetrics.map(m => `<option value="${m.key}">${m.label} (${m.unit})</option>`).join("");
+  if (availMetrics.some(m => m.key === curM)) mSel.value = curM;
+  if (!availMetrics.length) {
+    $("chartBox").innerHTML = `<div class="empty" style="margin-top:14px">No numeric data for this exercise.</div>`;
+    $("kpis").innerHTML = "";
+    return;
+  }
+
+  const metric = availMetrics.find(m => m.key === mSel.value) || availMetrics[0];
+  const filtered = exEntries.filter(e => e[metric.key] != null);
+
   const byDay = {};
-  all.filter(e => e.exercise === sel.value).forEach(e => { byDay[e.date] = Math.max(byDay[e.date] || 0, e.kg); });
+  filtered.forEach(e => { byDay[e.date] = Math.max(byDay[e.date] ?? -Infinity, e[metric.key]); });
   const pts = Object.entries(byDay).sort(([a], [b]) => a.localeCompare(b)), vals = pts.map(p => p[1]);
   const W = 600, H = 210, P = 30, min = Math.min(...vals), max = Math.max(...vals), span = (max - min) || 1;
   const x = i => pts.length === 1 ? W / 2 : P + i * (W - 2 * P) / (pts.length - 1);
@@ -418,8 +455,9 @@ function renderProg() {
     <line x1="${P}" y1="${H - P}" x2="${W - P}" y2="${H - P}" stroke="var(--line)" style="stroke-width:1"/>
     <path d="${line}" fill="none" stroke="var(--gold)" style="stroke-width:3" stroke-linejoin="round" stroke-linecap="round"/>${dots}${labs}</svg>`;
   const ch = vals[vals.length - 1] - vals[0];
-  $("kpis").innerHTML = `<div class="kpi"><span>Best</span><b>${max} kg</b></div><div class="kpi"><span>Latest</span><b>${vals[vals.length - 1]} kg</b></div>
-    <div class="kpi"><span>Change</span><b style="color:${ch >= 0 ? "var(--ok)" : "var(--bad)"}">${ch >= 0 ? "+" : ""}${ch} kg</b></div>`;
+  const unit = metric.unit;
+  $("kpis").innerHTML = `<div class="kpi"><span>Best</span><b>${max} ${unit}</b></div><div class="kpi"><span>Latest</span><b>${vals[vals.length - 1]} ${unit}</b></div>
+    <div class="kpi"><span>Change</span><b style="color:${ch >= 0 ? "var(--ok)" : "var(--bad)"}">${ch >= 0 ? "+" : ""}${ch} ${unit}</b></div>`;
 }
 function renderAll() { renderToday(); renderHist(); renderProg(); }
 
@@ -455,6 +493,7 @@ $("add").onclick = () => handleText($("text").value);
 $("text").addEventListener("keydown", e => { if (e.key === "Enter") handleText($("text").value); });
 $("filter").oninput = renderHist;
 $("exSel").onchange = renderProg;
+$("metricSel").onchange = renderProg;
 
 function exportCSV() {
   const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;

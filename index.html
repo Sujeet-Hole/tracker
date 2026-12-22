@@ -194,7 +194,7 @@
 
 <div id="toast"><span id="toastMsg"></span><button id="undo" hidden>UNDO</button></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script>
 const KEY_BASE = "iron-log-v4-";
 const $ = id => document.getElementById(id);
@@ -227,6 +227,16 @@ const MORE = {
   Cardio:["treadmill","cycle","elliptical","rower","stairs","walk"],
   HIIT:["hiit session","sprint intervals","burpees","jump rope"]
 };
+
+// full exercise list for each body part
+PLAN.Chest = ["bench press","incline bench press","decline bench press","dumbbell press","incline dumbbell press","decline dumbbell press","machine chest press","incline press","flat multi press","smith machine bench press","pec dec","dumbbell fly","incline dumbbell fly","cable crossover","low to high cable fly","high to low cable fly","push ups","incline push ups","decline push ups","chest dips","dumbbell pullover","svend press"]; MORE.Chest = [];
+PLAN.Back = ["lat pulldown","close grip lat pulldown","reverse grip lat pulldown","pull ups","chin ups","assisted pull ups","seated cable row","barbell row","dumbbell row","t-bar row","chest supported row","machine row","pendlay row","inverted row","straight arm pulldown","cable pullover","deadlift","rack pull","back extension","good morning"]; MORE.Back = [];
+PLAN.Shoulders = ["shoulder press","dumbbell shoulder press","overhead barbell press","machine shoulder press","smith machine shoulder press","arnold press","lateral raise","cable lateral raise","machine lateral raise","front raise","cable front raise","upright row","reverse pec dec","rear delt fly","face pull","shrugs","landmine press"]; MORE.Shoulders = [];
+PLAN.Arms = ["barbell curl","ez bar curl","dumbbell curl","hammer curl","incline curl","preacher curl","concentration curl","cable curl","spider curl","reverse curl","triceps pushdown","rope pushdown","overhead triceps extension","skull crusher","close grip bench press","triceps dips","triceps kickback","wrist curl","reverse wrist curl","farmers walk"]; MORE.Arms = [];
+PLAN.Legs = ["squat","front squat","hack squat","smith machine squat","goblet squat","leg press","lunges","walking lunges","bulgarian split squat","step ups","leg extension","leg curl","seated leg curl","romanian deadlift","sumo deadlift","hip thrust","glute bridge","cable kickback","hip abduction","hip adduction","calf raise","seated calf raise"]; MORE.Legs = [];
+PLAN.Core = ["crunches","cable crunch","machine crunch","decline sit ups","hanging knee raise","hanging leg raise","leg raise","russian twist","bicycle crunch","plank","side plank","ab wheel","pallof press","cable woodchop","mountain climbers","dead bug","hollow hold"]; MORE.Core = [];
+PLAN.Cardio = ["treadmill","incline walk","walk","running","cycle","spin bike","elliptical","rower","stairs","ski erg","swimming"]; MORE.Cardio = [];
+PLAN.HIIT = ["hiit session","sprint intervals","burpees","jump rope","battle ropes","kettlebell swing","box jumps","jump squats","high knees","jumping jacks","sled push"]; MORE.HIIT = [];
 
 const FIELDS = {
   Cardio: { speed:["Speed km/h",0.5,8], incline:["Incline %",0.5,0], min:["Time min",1,20] },
@@ -532,7 +542,7 @@ $("mic").closest(".card").appendChild(box);
 
 const listFor = p => [...new Set([
   ...(PLAN[p] || []), ...(MORE[p] || []), ...(custom[p] || []),
-  ...allEntries().filter(e => e.part === p).map(e => e.exercise)
+  ...allEntries().filter(e => e.part === p && (p === "Core" || !PLAN.Core.includes(e.exercise))).map(e => e.exercise)
 ])];
 const picked = () => $("qex").value.split("|");
 let lastPart = null;
@@ -818,11 +828,20 @@ $("csvFile").onchange = ev => {
     const data = loadFor(), have = {};
     data.forEach(s => s.entries.forEach(x => { const k = sig(s.date, s.part, x); have[k] = (have[k] || 0) + 1; }));
     let added = 0, bad = 0;
-    text.split(/\r?\n/).slice(1).filter(Boolean).forEach(line => {
-      const [date, part, exercise, ...nums] = split(line);
+    const lines = text.split(/\r?\n/).filter(Boolean), head = split((lines[0] || "").replace("\uFEFF", ""));
+    const LABELS = ["Weight kg","Reps","Sets","Seconds","Speed km/h","Incline %","Minutes","Rounds","Work sec","Rest sec"];
+    const col = CSV_KEYS.map((k, i) => head.includes(k) ? head.indexOf(k) : head.indexOf(LABELS[i]));
+    lines.slice(1).forEach(line => {
+      const cells = split(line), [date, part, exercise] = cells, nums = col.map(i => i < 0 ? "" : cells[i]);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !part || /[<>"']/.test(part) || !exercise) return bad++;
       const x = { id:uid(), exercise: exercise.toLowerCase().trim().slice(0, 40) };
       CSV_KEYS.forEach((k, i) => x[k] = nums[i] && +nums[i] >= 0 && +nums[i] <= 10000 ? +nums[i] : null);
+      const text2 = [cells[head.indexOf("Weight kg")], cells[head.indexOf("Reps / Time")]].filter(v => v && isNaN(v)).join(" ");
+      for (const [k, re] of Object.entries({ kg:/([\d.]+) kg/, reps:/([\d.]+) reps/, sets:/([\d.]+) sets/, sec:/([\d.]+) sec/, min:/([\d.]+) min/,
+        speed:/([\d.]+) km\/h/, incline:/incline ([\d.]+)%/, rounds:/([\d.]+) rounds/, work:/work ([\d.]+)s/, rest:/rest ([\d.]+)s/ })) {
+        const m = text2.match(re); if (m) x[k] = +m[1];
+      }
+      if (x.reps == null && +cells[head.indexOf("Reps / Time")] > 0) x.reps = +cells[head.indexOf("Reps / Time")];
       const key = sig(date, part, x);
       if (have[key] > 0) return have[key]--;
       let s = data.find(s => s.date === date && s.part === part);
@@ -891,8 +910,8 @@ if (micClick) $("mic").onclick = () => {
   const all = p => [...basePlan[p], ...baseMore[p]];
   const store = (k, v) => { try { localStorage.setItem(k, v); } catch { toast("Could not save the split"); } };
   const PPL = {
-    Push: ["incline press","bench press","shoulder press","pec dec","cable lateral raise","triceps pushdown","overhead triceps extension","dumbbell press","dips","push ups"],
-    Pull: ["lat pulldown","seated cable row","chest supported row","face pull","reverse pec dec","incline curl","hammer curl","pull ups","barbell row","deadlift","shrugs"],
+    Push: ["bench press","incline bench press","decline bench press","dumbbell press","incline dumbbell press","decline dumbbell press","machine chest press","incline press","flat multi press","smith machine bench press","pec dec","dumbbell fly","incline dumbbell fly","cable crossover","low to high cable fly","high to low cable fly","push ups","incline push ups","decline push ups","chest dips","dumbbell pullover","svend press","shoulder press","dumbbell shoulder press","overhead barbell press","machine shoulder press","smith machine shoulder press","arnold press","lateral raise","cable lateral raise","machine lateral raise","front raise","cable front raise","upright row","landmine press","triceps pushdown","rope pushdown","overhead triceps extension","skull crusher","close grip bench press","triceps dips","triceps kickback"],
+    Pull: ["lat pulldown","close grip lat pulldown","reverse grip lat pulldown","pull ups","chin ups","assisted pull ups","seated cable row","barbell row","dumbbell row","t-bar row","chest supported row","machine row","pendlay row","inverted row","straight arm pulldown","cable pullover","deadlift","rack pull","back extension","reverse pec dec","rear delt fly","face pull","shrugs","barbell curl","ez bar curl","dumbbell curl","hammer curl","incline curl","preacher curl","concentration curl","cable curl","spider curl","reverse curl","wrist curl","reverse wrist curl"],
     Legs: all("Legs")
   };
   let mine = [], mode = "body";
@@ -1007,6 +1026,167 @@ if (micClick) $("mic").onclick = () => {
   };
   window.addEventListener("storage", e => { if (e.key === STORE) refresh(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+})();
+</script>
+<style>
+  nav button { letter-spacing:0; padding:6px 2px; }
+  #cal { display:grid; grid-template-columns:repeat(7,1fr); gap:5px; margin-top:12px; text-align:center; }
+  #cal span { font-size:11px; color:var(--mut); }
+  #cal .day-cell { height:48px; padding:6px 0; border:1px solid var(--line); border-radius:10px; background:var(--surface2); color:var(--fg); font:inherit; font-size:11px; }
+  #cal .day-cell b { display:block; font-size:16px; line-height:1.1; min-height:18px; }
+  #cal .future { opacity:.35; }
+  #cal .P b { color:#1f9d55; } #cal .A b { color:#d93a3a; }
+  .calhead { display:flex; justify-content:space-between; align-items:center; }
+  .calhead button { width:auto; }
+</style>
+<script>
+(() => {
+  const view = document.createElement("section");
+  view.className = "view"; view.id = "v-att";
+  view.innerHTML = `<div class="card"><div class="calhead"><button class="btn ghost" id="prevm" aria-label="Previous month">‹</button><b id="mname"></b><button class="btn ghost" id="nextm" aria-label="Next month">›</button></div>
+    <div id="cal"></div><div class="kpis" id="attk"></div></div><p class="note">Attendance is automatic. A day gets ✔ only when a workout is logged, and ✘ if the day ends without one.</p>`;
+  document.querySelector("nav").before(view);
+  const tab = document.createElement("button");
+  tab.dataset.v = "att";
+  tab.innerHTML = '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4"/></svg>Attendance';
+  document.querySelector('nav [data-v="prog"]').before(tab);
+
+  const iso = d => d.toLocaleDateString("en-CA");
+  const logged = () => new Set(sessions.filter(s => s.entries.length).map(s => s.date));
+  const firstDay = () => [...logged()].sort()[0];
+  // logged = present; a finished day with no log = absent
+  window.statusOf = day => logged().has(day) ? "P" : firstDay() && day > firstDay() && day < todayStr() ? "A" : "";
+  let month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+
+  function draw() {
+    const y = month.getFullYear(), m = month.getMonth(), total = new Date(y, m + 1, 0).getDate();
+    $("mname").textContent = month.toLocaleDateString("en-IN", { month:"long", year:"numeric" });
+    let html = "Mon Tue Wed Thu Fri Sat Sun".split(" ").map(d => `<span>${d}</span>`).join("") + "<i></i>".repeat((month.getDay() + 6) % 7);
+    let p = 0, a = 0;
+    for (let d = 1; d <= total; d++) {
+      const day = iso(new Date(y, m, d)), st = statusOf(day);
+      if (st === "P") p++; if (st === "A") a++;
+      html += `<div class="day-cell ${st} ${day > todayStr() ? "future" : ""}"><b>${st === "P" ? "✔" : st === "A" ? "✘" : ""}</b>${d}</div>`;
+    }
+    $("cal").innerHTML = html;
+    $("attk").innerHTML = `<div class="kpi"><span>Present</span><b>${p}</b></div><div class="kpi"><span>Absent</span><b>${a}</b></div>`;
+  }
+  $("prevm").onclick = () => { month.setMonth(month.getMonth() - 1); draw(); };
+  $("nextm").onclick = () => { month.setMonth(month.getMonth() + 1); draw(); };
+  tab.onclick = () => {
+    document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x === tab));
+    document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v === view));
+    draw(); window.scrollTo(0, 0);
+  };
+  const render = renderAll;
+  renderAll = () => { render(); draw(); };
+
+  const HEAD = ["Weight kg","Reps","Sets","Seconds","Speed km/h","Incline %","Minutes","Rounds","Work sec","Rest sec"];
+  const border = { style:"thin", color:{ rgb:"C9D3E3" } };
+  const sheet = (rows, widths) => {
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws["!cols"] = widths.map(wch => ({ wch }));
+    rows.forEach((row, r) => row.forEach((v, c) => {
+      const cell = ws[XLSX.utils.encode_cell({ r, c })]; if (!cell) return;
+      cell.s = { border:{ top:border, bottom:border, left:border, right:border }, alignment:{ horizontal: c > 1 ? "center" : "left" } };
+      if (r === 0) Object.assign(cell.s, { font:{ bold:true, color:{ rgb:"FFFFFF" } }, fill:{ fgColor:{ rgb:"1F5BD1" } } });
+      if (v === "✔" || v === "✘") cell.s.font = { bold:true, color:{ rgb: v === "✔" ? "1F9D55" : "D93A3A" } };
+    }));
+    return ws;
+  };
+  $("rok").onclick = () => {
+    const from = $("from").value, to = $("to").value;
+    if (!from || !to || from > to) return alert("Choose a valid date range");
+    if (!window.XLSX) return alert("Excel tool did not load. Connect to the internet and reload.");
+    const items = sessions.filter(s => s.date >= from && s.date <= to).sort((a, b) => a.date.localeCompare(b.date))
+      .flatMap(s => s.entries.map(e => ({ s, e })));
+    const days = [];
+    const start = firstDay() > from ? firstDay() : from;
+    for (let d = new Date(start + "T00:00:00"); firstDay() && iso(d) <= to && iso(d) <= todayStr(); d.setDate(d.getDate() + 1)) {
+      const st = statusOf(iso(d));
+      if (st) days.push([iso(d), d.toLocaleDateString("en-IN", { weekday:"long" }), st === "P" ? "✔" : "✘"]);
+    }
+    if (!items.length && !days.length) return alert("Nothing recorded between these dates");
+    // strength rows use the three columns; cardio and HIIT are written across them
+    const unit = { kg:v => v + " kg", reps:v => v + " reps", sets:v => v + " sets", sec:v => v + " sec", min:v => v + " min",
+      speed:v => v + " km/h", incline:v => "incline " + v + "%", rounds:v => v + " rounds", work:v => "work " + v + "s", rest:v => "rest " + v + "s" };
+    const merges = [];
+    const rows = items.map(({ s, e }, r) => {
+      const simple = ["speed","incline","min","rounds","work","rest"].every(k => e[k] == null) && (e.reps == null || e.sec == null);
+      if (simple) return [s.date, s.part, e.exercise, e.kg ?? "-", e.reps ?? (e.sec != null ? e.sec + " sec" : "-"), e.sets ?? "-"];
+      merges.push({ s:{ r:r + 1, c:3 }, e:{ r:r + 1, c:5 } });
+      return [s.date, s.part, e.exercise, Object.keys(unit).filter(k => e[k] != null).map(k => unit[k](e[k])).join("  |  "), "", ""];
+    });
+    const wb = XLSX.utils.book_new();
+    const ws = sheet([["Date","Body part","Exercise","Weight kg","Reps / Time","Sets"], ...rows], [13, 13, 28, 16, 16, 16]);
+    ws["!merges"] = merges;
+    XLSX.utils.book_append_sheet(wb, ws, "Workouts");
+    XLSX.utils.book_append_sheet(wb, sheet([["Date","Day","Status"], ...days], [13, 13, 9]), "Attendance");
+    XLSX.writeFile(wb, `iron-log-${from}-to-${to}.xlsx`);
+    $("range").close();
+  };
+  draw();
+})();
+</script>
+<style>
+  .addmiss { width:100%; margin:0 0 10px; }
+  #miss { border:1px solid var(--line); border-radius:var(--r); background:var(--surface); color:var(--fg); padding:18px; width:min(340px,92vw); max-height:86vh; }
+  #miss::backdrop { background:rgba(0,0,0,.45); }
+  #miss label { display:block; margin-top:10px; font-size:13px; color:var(--mut); }
+  #miss .btn { height:46px; margin-top:14px; flex:1; }
+</style>
+<script>
+(() => {
+  const dlg = document.createElement("dialog"); dlg.id = "miss"; document.body.append(dlg);
+  let date = "";
+  const hasLog = d => d < todayStr() && sessions.some(s => s.date === d && s.entries.length);
+  const hist = renderHist;
+  renderHist = () => {
+    hist();
+    $("histList").querySelectorAll(".group").forEach(g => {
+      const id = g.querySelector("[data-s]")?.dataset.s, s = sessions.find(x => x.id === id);
+      if (s && hasLog(s.date)) g.insertAdjacentHTML("beforeend", `<button class="btn ghost addmiss" data-s="${s.id}">+ Add missed exercise</button>`);
+    });
+  };
+  $("filter").oninput = renderHist;
+
+  const fields = () => {
+    const defs = fieldsFor($("mpart").value, $("mex").value);
+    $("mfields").innerHTML = Object.keys(defs).map(k => `<label>${defs[k][0]}<input data-m="${k}" type="number" min="0" step="any" inputmode="decimal"></label>`).join("");
+  };
+  const exercises = () => {
+    $("mex").innerHTML = listFor($("mpart").value).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+    fields();
+  };
+  $("histList").addEventListener("click", e => {
+    const b = e.target.closest(".addmiss"); if (!b) return;
+    const s = sessions.find(x => x.id === b.dataset.s); if (!s || !hasLog(s.date)) return;
+    date = s.date;
+    const parts = [...new Set([s.part, ...PARTS])];
+    dlg.innerHTML = `<b>Add to ${esc(date)}</b>
+      <label>Day / body part<select id="mpart">${parts.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("")}</select></label>
+      <label>Exercise<select id="mex"></select></label><div id="mfields"></div>
+      <div class="row2"><button class="btn ghost" id="mcancel">Cancel</button><button class="btn" id="msave">Save</button></div>`;
+    $("mpart").onchange = exercises; $("mex").onchange = fields;
+    $("mcancel").onclick = () => dlg.close();
+    $("msave").onclick = save;
+    exercises(); dlg.showModal();
+  });
+  function save() {
+    if (!hasLog(date)) return alert("That day has no workout log");
+    const part = $("mpart").value, entry = { id:uid(), exercise:$("mex").value };
+    METRICS.forEach(m => entry[m.key] = null);
+    const inputs = [...dlg.querySelectorAll("[data-m]")];
+    if (inputs.some(i => i.validity.badInput || +i.value < 0 || +i.value > 10000)) return alert("Enter numbers between 0 and 10000");
+    inputs.forEach(i => { if (i.value !== "") entry[i.dataset.m] = +i.value; });
+    if (!["reps","sec","min","rounds"].some(k => entry[k] > 0)) return alert("Enter reps or time");
+    let s = sessions.find(x => x.date === date && x.part === part);
+    if (!s) sessions.push(s = { id:uid(), date, part, entries:[] });
+    s.entries.push(entry);
+    save_(); dlg.close(); renderAll(); toast("Added to " + date);
+  }
+  const save_ = () => { try { localStorage.setItem(keyFor(), JSON.stringify(sessions)); } catch { toast("Not saved: browser storage is blocked or full"); } };
+  renderHist();
 })();
 </script>
 </body>

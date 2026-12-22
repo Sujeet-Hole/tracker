@@ -1046,7 +1046,7 @@ if (micClick) $("mic").onclick = () => {
   const view = document.createElement("section");
   view.className = "view"; view.id = "v-att";
   view.innerHTML = `<div class="card"><div class="calhead"><button class="btn ghost" id="prevm" aria-label="Previous month">‹</button><b id="mname"></b><button class="btn ghost" id="nextm" aria-label="Next month">›</button></div>
-    <div id="cal"></div><div class="kpis" id="attk"></div></div><p class="note">Attendance is automatic. A day gets ✔ only when a workout is logged, and ✘ if the day ends without one. Sundays are rest days. An orange ✔ means the whole day was added later.</p>`;
+    <div id="cal"></div><div class="kpis" id="attk"></div></div><p class="note">Attendance is automatic. A day gets ✔ only when a workout is logged, and ✘ if the day ends without one. Sundays are rest days. Tap a past date to add a workout you forgot to log. An orange ✔ means the whole day was added later.</p>`;
   document.querySelector("nav").before(view);
   const tab = document.createElement("button");
   tab.dataset.v = "att";
@@ -1069,7 +1069,7 @@ if (micClick) $("mic").onclick = () => {
     for (let d = 1; d <= total; d++) {
       const day = iso(new Date(y, m, d)), st = statusOf(day);
       if (st === "P") p++; if (st === "A") a++;
-      html += `<div class="day-cell ${st} ${day > todayStr() ? "future" : ""} ${lateDay(day) ? "late-day" : ""}"><b>${st === "P" ? "✔" : st === "A" ? "✘" : st === "R" ? "Rest" : ""}</b>${d}</div>`;
+      html += `<div class="day-cell ${st} ${day > todayStr() ? "future" : ""} ${lateDay(day) ? "late-day" : ""}" ${day < todayStr() ? `data-date="${day}"` : ""}><b>${st === "P" ? "✔" : st === "A" ? "✘" : st === "R" ? "Rest" : ""}</b>${d}</div>`;
     }
     $("cal").innerHTML = html;
     $("attk").innerHTML = `<div class="kpi"><span>Present</span><b>${p}</b></div><div class="kpi"><span>Absent</span><b>${a}</b></div>`;
@@ -1146,7 +1146,7 @@ if (micClick) $("mic").onclick = () => {
   const dlg = document.createElement("dialog"); dlg.id = "miss"; document.body.append(dlg);
   let date = "";
   const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return d.toLocaleDateString("en-CA"); };
-  const hasLog = d => d < todayStr() && (d === yesterday() || sessions.some(s => s.date === d && s.entries.length));
+  const hasLog = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d < todayStr();  // any past date
   const hist = renderHist;
   renderHist = () => {
     hist();
@@ -1154,8 +1154,8 @@ if (micClick) $("mic").onclick = () => {
       const id = g.querySelector("[data-s]")?.dataset.s, s = sessions.find(x => x.id === id);
       if (s && hasLog(s.date)) g.insertAdjacentHTML("beforeend", `<button class="btn ghost addmiss" data-s="${s.id}">+ Add missed exercise</button>`);
     });
-    if (!$("filter").value.trim() && !sessions.some(s => s.date === yesterday() && s.entries.length))
-      $("histList").insertAdjacentHTML("afterbegin", `<button class="btn ghost addmiss" data-date="${yesterday()}" style="margin-top:14px">+ Add yesterday's workout</button>`);
+    if (!$("filter").value.trim())
+      $("histList").insertAdjacentHTML("afterbegin", `<button class="btn ghost addmiss" data-date="${yesterday()}" style="margin-top:14px">+ Add a missed day</button>`);
   };
   $("filter").oninput = renderHist;
   const row = entryHTML;
@@ -1169,13 +1169,13 @@ if (micClick) $("mic").onclick = () => {
     $("mex").innerHTML = listFor($("mpart").value).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
     fields();
   };
-  $("histList").addEventListener("click", e => {
-    const b = e.target.closest(".addmiss"); if (!b) return;
+  const open = e => {
+    const b = e.target.closest(".addmiss, .day-cell[data-date]"); if (!b) return;
     const s = b.dataset.date ? { date:b.dataset.date, part:PARTS[0] } : sessions.find(x => x.id === b.dataset.s);
     if (!s || !hasLog(s.date)) return;
     date = s.date;
     const parts = [...new Set([s.part, ...PARTS])];
-    dlg.innerHTML = `<b>Add to ${esc(date)}</b>
+    dlg.innerHTML = `${b.dataset.date ? `<b>Add a missed day</b><label>Date<input type="date" id="mdate" max="${yesterday()}" value="${esc(date)}"></label>` : `<b>Add to ${esc(date)}</b>`}
       <label>Day / body part<select id="mpart">${parts.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("")}</select></label>
       <label>Exercise<select id="mex"></select></label><div id="mfields"></div>
       <div class="row2"><button class="btn ghost" id="mcancel">Cancel</button><button class="btn" id="msave">Save</button></div>`;
@@ -1183,15 +1183,13 @@ if (micClick) $("mic").onclick = () => {
     $("mcancel").onclick = () => dlg.close();
     $("msave").onclick = save;
     exercises(); dlg.showModal();
-    alert(
-  "Wait a second! 👋\n\n" +
-  "Consistency is key to your fitness journey.\n" +
-  "Logging workouts later is okay, but be honest with yourself!\n\n" +
-  "This entry will be marked as \"Added Later\"."
-);
-  });
+    alert("Please don't cheat.\n\nThis app is designed for your health. If you cheat, you are not cheating me, you are cheating yourself.\n\nThis entry will be marked as \"Added later\".");
+  };
+  $("histList").addEventListener("click", open);
+  document.addEventListener("click", e => { if (e.target.closest("#cal")) open(e); });
   function save() {
-    if (!hasLog(date)) return alert("That day has no workout log");
+    if ($("mdate")) date = $("mdate").value;
+    if (!hasLog(date)) return alert("Choose a date before today");
     const part = $("mpart").value, entry = { id:uid(), exercise:$("mex").value, late:todayStr() };
     METRICS.forEach(m => entry[m.key] = null);
     const inputs = [...dlg.querySelectorAll("[data-m]")];

@@ -842,6 +842,8 @@ $("csvFile").onchange = ev => {
         const m = text2.match(re); if (m) x[k] = +m[1];
       }
       if (x.reps == null && +cells[head.indexOf("Reps / Time")] > 0) x.reps = +cells[head.indexOf("Reps / Time")];
+      const late = (cells[head.indexOf("Note")] || "").match(/Added later on (\d{4}-\d{2}-\d{2})/);
+      if (late) x.late = late[1];
       const key = sig(date, part, x);
       if (have[key] > 0) return have[key]--;
       let s = data.find(s => s.date === date && s.part === part);
@@ -1044,7 +1046,7 @@ if (micClick) $("mic").onclick = () => {
   const view = document.createElement("section");
   view.className = "view"; view.id = "v-att";
   view.innerHTML = `<div class="card"><div class="calhead"><button class="btn ghost" id="prevm" aria-label="Previous month">‹</button><b id="mname"></b><button class="btn ghost" id="nextm" aria-label="Next month">›</button></div>
-    <div id="cal"></div><div class="kpis" id="attk"></div></div><p class="note">Attendance is automatic. A day gets ✔ only when a workout is logged, and ✘ if the day ends without one.</p>`;
+    <div id="cal"></div><div class="kpis" id="attk"></div></div><p class="note">Attendance is automatic. A day gets ✔ only when a workout is logged, and ✘ if the day ends without one. Sundays are rest days. An orange ✔ means the whole day was added later.</p>`;
   document.querySelector("nav").before(view);
   const tab = document.createElement("button");
   tab.dataset.v = "att";
@@ -1055,9 +1057,10 @@ if (micClick) $("mic").onclick = () => {
   const logged = () => new Set(sessions.filter(s => s.entries.length).map(s => s.date));
   const firstDay = () => [...logged()].sort()[0];
   // logged = present; a finished day with no log = absent
-  window.statusOf = day => logged().has(day) ? "P" : firstDay() && day > firstDay() && day < todayStr() ? "A" : "";
+  window.statusOf = day => logged().has(day) ? "P" : firstDay() && day > firstDay() && day <= todayStr() && new Date(day + "T00:00:00").getDay() === 0 ? "R" : firstDay() && day > firstDay() && day < todayStr() ? "A" : "";
   let month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
+  const lateDay = day => { const all = sessions.filter(s => s.date === day).flatMap(s => s.entries); return all.length > 0 && all.every(e => e.late); };
   function draw() {
     const y = month.getFullYear(), m = month.getMonth(), total = new Date(y, m + 1, 0).getDate();
     $("mname").textContent = month.toLocaleDateString("en-IN", { month:"long", year:"numeric" });
@@ -1066,7 +1069,7 @@ if (micClick) $("mic").onclick = () => {
     for (let d = 1; d <= total; d++) {
       const day = iso(new Date(y, m, d)), st = statusOf(day);
       if (st === "P") p++; if (st === "A") a++;
-      html += `<div class="day-cell ${st} ${day > todayStr() ? "future" : ""}"><b>${st === "P" ? "✔" : st === "A" ? "✘" : ""}</b>${d}</div>`;
+      html += `<div class="day-cell ${st} ${day > todayStr() ? "future" : ""} ${lateDay(day) ? "late-day" : ""}"><b>${st === "P" ? "✔" : st === "A" ? "✘" : st === "R" ? "Rest" : ""}</b>${d}</div>`;
     }
     $("cal").innerHTML = html;
     $("attk").innerHTML = `<div class="kpi"><span>Present</span><b>${p}</b></div><div class="kpi"><span>Absent</span><b>${a}</b></div>`;
@@ -1104,7 +1107,7 @@ if (micClick) $("mic").onclick = () => {
     const start = firstDay() > from ? firstDay() : from;
     for (let d = new Date(start + "T00:00:00"); firstDay() && iso(d) <= to && iso(d) <= todayStr(); d.setDate(d.getDate() + 1)) {
       const st = statusOf(iso(d));
-      if (st) days.push([iso(d), d.toLocaleDateString("en-IN", { weekday:"long" }), st === "P" ? "✔" : "✘"]);
+      if (st) days.push([iso(d), d.toLocaleDateString("en-IN", { weekday:"long" }), st === "P" ? "✔" : st === "R" ? "Rest" : "✘", sessions.some(s => s.date === iso(d) && s.entries.some(e => e.late)) ? "Added later" : ""]);
     }
     if (!items.length && !days.length) return alert("Nothing recorded between these dates");
     // strength rows use the three columns; cardio and HIIT are written across them
@@ -1118,10 +1121,11 @@ if (micClick) $("mic").onclick = () => {
       return [s.date, s.part, e.exercise, Object.keys(unit).filter(k => e[k] != null).map(k => unit[k](e[k])).join("  |  "), "", ""];
     });
     const wb = XLSX.utils.book_new();
-    const ws = sheet([["Date","Body part","Exercise","Weight kg","Reps / Time","Sets"], ...rows], [13, 13, 28, 16, 16, 16]);
+    const ws = sheet([["Date","Body part","Exercise","Weight kg","Reps / Time","Sets","Note"], ...rows.map((r, i) => [...r, items[i].e.late ? "Added later on " + items[i].e.late : ""])], [13, 13, 28, 16, 16, 16, 28]);
+    items.forEach(({ e }, i) => { if (e.late) for (let c = 0; c < 7; c++) { const cell = ws[XLSX.utils.encode_cell({ r:i + 1, c })]; if (cell) cell.s = { ...cell.s, fill:{ fgColor:{ rgb:"FFE0B2" } } }; } });
     ws["!merges"] = merges;
     XLSX.utils.book_append_sheet(wb, ws, "Workouts");
-    XLSX.utils.book_append_sheet(wb, sheet([["Date","Day","Status"], ...days], [13, 13, 9]), "Attendance");
+    XLSX.utils.book_append_sheet(wb, sheet([["Date","Day","Status","Note"], ...days], [13, 13, 9, 16]), "Attendance");
     XLSX.writeFile(wb, `iron-log-${from}-to-${to}.xlsx`);
     $("range").close();
   };
@@ -1130,6 +1134,8 @@ if (micClick) $("mic").onclick = () => {
 </script>
 <style>
   .addmiss { width:100%; margin:0 0 10px; }
+  .late { font-size:10px; font-weight:700; color:#c2660c; margin-left:8px; }
+  #cal .late-day b { color:#e07b12; }
   #miss { border:1px solid var(--line); border-radius:var(--r); background:var(--surface); color:var(--fg); padding:18px; width:min(340px,92vw); max-height:86vh; }
   #miss::backdrop { background:rgba(0,0,0,.45); }
   #miss label { display:block; margin-top:10px; font-size:13px; color:var(--mut); }
@@ -1139,7 +1145,8 @@ if (micClick) $("mic").onclick = () => {
 (() => {
   const dlg = document.createElement("dialog"); dlg.id = "miss"; document.body.append(dlg);
   let date = "";
-  const hasLog = d => d < todayStr() && sessions.some(s => s.date === d && s.entries.length);
+  const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return d.toLocaleDateString("en-CA"); };
+  const hasLog = d => d < todayStr() && (d === yesterday() || sessions.some(s => s.date === d && s.entries.length));
   const hist = renderHist;
   renderHist = () => {
     hist();
@@ -1147,8 +1154,12 @@ if (micClick) $("mic").onclick = () => {
       const id = g.querySelector("[data-s]")?.dataset.s, s = sessions.find(x => x.id === id);
       if (s && hasLog(s.date)) g.insertAdjacentHTML("beforeend", `<button class="btn ghost addmiss" data-s="${s.id}">+ Add missed exercise</button>`);
     });
+    if (!$("filter").value.trim() && !sessions.some(s => s.date === yesterday() && s.entries.length))
+      $("histList").insertAdjacentHTML("afterbegin", `<button class="btn ghost addmiss" data-date="${yesterday()}" style="margin-top:14px">+ Add yesterday's workout</button>`);
   };
   $("filter").oninput = renderHist;
+  const row = entryHTML;
+  entryHTML = (e, sid, pr) => e.late ? row(e, sid, pr).replace("</div><div>", '<span class="late">ADDED LATER</span></div><div>') : row(e, sid, pr);
 
   const fields = () => {
     const defs = fieldsFor($("mpart").value, $("mex").value);
@@ -1160,7 +1171,8 @@ if (micClick) $("mic").onclick = () => {
   };
   $("histList").addEventListener("click", e => {
     const b = e.target.closest(".addmiss"); if (!b) return;
-    const s = sessions.find(x => x.id === b.dataset.s); if (!s || !hasLog(s.date)) return;
+    const s = b.dataset.date ? { date:b.dataset.date, part:PARTS[0] } : sessions.find(x => x.id === b.dataset.s);
+    if (!s || !hasLog(s.date)) return;
     date = s.date;
     const parts = [...new Set([s.part, ...PARTS])];
     dlg.innerHTML = `<b>Add to ${esc(date)}</b>
@@ -1171,10 +1183,11 @@ if (micClick) $("mic").onclick = () => {
     $("mcancel").onclick = () => dlg.close();
     $("msave").onclick = save;
     exercises(); dlg.showModal();
+    alert("Please don't cheat.\n\nThis app is designed for your health. If you cheat, you are not cheating me, you are cheating yourself.\n\nThis entry will be marked as \"Added later\".");
   });
   function save() {
     if (!hasLog(date)) return alert("That day has no workout log");
-    const part = $("mpart").value, entry = { id:uid(), exercise:$("mex").value };
+    const part = $("mpart").value, entry = { id:uid(), exercise:$("mex").value, late:todayStr() };
     METRICS.forEach(m => entry[m.key] = null);
     const inputs = [...dlg.querySelectorAll("[data-m]")];
     if (inputs.some(i => i.validity.badInput || +i.value < 0 || +i.value > 10000)) return alert("Enter numbers between 0 and 10000");
@@ -1187,6 +1200,47 @@ if (micClick) $("mic").onclick = () => {
   }
   const save_ = () => { try { localStorage.setItem(keyFor(), JSON.stringify(sessions)); } catch { toast("Not saved: browser storage is blocked or full"); } };
   renderHist();
+})();
+</script>
+<style>
+  #pop { border:2px solid var(--gold); border-radius:var(--r); background:var(--surface); color:var(--fg); padding:22px; width:min(320px,90vw); text-align:center; white-space:pre-line; }
+  #pop::backdrop { background:rgba(0,0,0,.55); }
+  #pop button { height:46px; width:100%; margin-top:16px; }
+</style>
+<script>
+// in-page popup: browsers and previews can silently block the built-in alert()
+(() => {
+  const pop = document.createElement("dialog"); pop.id = "pop";
+  pop.innerHTML = '<div id="popmsg"></div><button class="btn">OK</button>';
+  document.body.append(pop);
+  pop.querySelector("button").onclick = () => pop.close();
+  window.alert = msg => { $("popmsg").textContent = msg; if (!pop.open) pop.showModal(); };
+})();
+</script>
+<style>
+  #quote { margin:0 0 4px; padding:16px 18px; border-left:4px solid var(--gold); font-family:var(--serif); font-size:17px; }
+</style>
+<script>
+(() => {
+  const QUOTES = ["Discipline is the bridge between goals and accomplishment.", "Motivation gets you started, habit keeps you going.", "The only bad workout is the one that didn't happen.", "Consistency beats intensity every single time.", "Show up, especially on the days you don't feel like it.", "Success is the sum of small efforts repeated day in and day out.", "You don't have to be extreme, just consistent.", "Discipline is choosing what you want most over what you want now.", "Every day you don't train, someone else is getting stronger.", "The pain you feel today will be the strength you feel tomorrow.", "Rome wasn't built in a day, but they worked on it every day.", "Your body can stand almost anything. It's your mind you have to convince.", "Don't count the days, make the days count.", "Small daily improvements lead to staggering long-term results.", "The habit of persistence is the habit of victory.", "It's not about having time, it's about making time.", "Excuses don't burn calories.", "A one-hour workout is only 4% of your day. No excuses.", "You will never always be motivated. You must learn to be disciplined.", "The difference between try and triumph is a little umph.", "Winners are just ordinary people with extraordinary determination.", "Don't wish for it, work for it.", "Action is the foundational key to all success.", "The secret of getting ahead is getting started.", "Well done is better than well said.", "You don't find willpower, you create it.", "Fall seven times, stand up eight.", "It always seems impossible until it's done.", "The man who moves a mountain begins by carrying away small stones.", "Patience and perseverance have a magical effect.", "Great things never come from comfort zones.", "Push yourself because no one else is going to do it for you.", "The body achieves what the mind believes.", "Strength doesn't come from what you can do. It comes from overcoming what you thought you couldn't.", "Nothing truly great ever came from a comfort zone.", "You are one workout away from a better mood.", "The hardest lift of all is lifting your butt off the couch.", "Suck it up and squat it out.", "Wake up. Work out. Look hot. Kick ass. Repeat.", "Your only limit is you.", "Don't stop when you're tired. Stop when you're done.", "The pain of discipline weighs ounces, the pain of regret weighs tons.", "Be stronger than your strongest excuse.", "Progress, not perfection.", "It's you vs. you.", "Train insane or remain the same.", "No shortcuts. Just work.", "Sweat is just fat crying.", "The best project you'll ever work on is you.", "Today I will do what others won't, so tomorrow I can do what others can't.", "The only way to finish is to start.", "One more rep. Always one more.", "Your body hears everything your mind says.", "Champions train. Losers complain.", "Earn your body.", "Go hard or go home.", "Results happen over time, not overnight.", "Every rep counts.", "Trust the process.", "Keep showing up.", "Strength does not come from winning. Your struggles develop your strengths.", "Iron sharpens iron.", "What hurts today makes you stronger tomorrow.", "The iron never lies to you.", "Strong people are harder to kill and more useful in general.", "Build the body you want, one rep at a time.", "Strength is earned, not given.", "Your muscles don't know what a rest day is until you show them.", "Lift heavy, live light.", "The weight doesn't get lighter. You get stronger.", "Strength isn't about being able to lift something once; it's about being able to lift it every time.", "A strong body makes the mind strong.", "Power is not given, it is taken.", "You are stronger than you think.", "Build strength, build confidence.", "The barbell doesn't care about your feelings.", "Heavy weight, heavy results.", "Strength training is the fountain of youth.", "Strong is the new skinny.", "Muscle is earned through sweat and dedication.", "The only way to get stronger is to lift something you've never lifted before.", "Strength is a skill you practice daily.", "Don't be afraid of heavy. Be afraid of staying weak.", "Your body is capable of amazing things.", "Deadlifts don't build character, they reveal it.", "Squat deep, live deep.", "Press through the pain.", "Pull your weight and then some.", "Strong mind, strong body, strong life.", "The weights you lift today become the confidence you carry tomorrow.", "Strength is not about muscles; it's about never giving up.", "Be the strongest version of yourself.", "Physical strength is the foundation of all success.", "Train like a beast, look like a beauty.", "The resistance you face makes you stronger.", "Lift with purpose, train with passion.", "Strength comes from struggle.", "Your potential is limitless.", "Build your body like your life depends on it—because it does.", "Powerful people lift powerful weights.", "Don't just count reps, make reps count.", "The bar is a mirror of your soul.", "Stronger every single day.", "Grip it and rip it.", "Strength is the currency of the gym.", "Be a beast in the gym, a gentleman outside.", "The weight room is your laboratory of self-discovery.", "Lift heavy, eat clean, sleep well, repeat.", "Strength is built in the dark, displayed in the light.", "Your muscles are a reflection of your discipline.", "Powerlifting is life lifting.", "Every plate you add is a promise kept to yourself.", "The strongest steel is forged in the hottest fire.", "Strong body, strong mind, strong spirit.", "The only competition is yesterday's you.", "Train to be dangerous, not just fit.", "Strength is a decision you make every day.", "Heavy sets, heavy heart.", "Be the person your gym bag thinks you are.", "Grind it out.", "Sweat now, shine later.", "The scale doesn't measure your worth.", "Fat loss is a marathon, not a sprint.", "You can't out-train a bad diet.", "Abs are made in the kitchen.", "Eat for the body you want, not the body you have.", "Transformation is not a destination; it's a lifestyle.", "The best weight you'll ever lose is the weight of other people's opinions.", "Change happens when the pain of staying the same outweighs the pain of change.", "Don't compare your chapter 1 to someone else's chapter 20.", "Your body is a reflection of your habits.", "You don't lose weight to get healthy; you get healthy to lose weight.", "Every healthy meal is a vote for the person you want to become.", "Fat doesn't disappear by wishing; it disappears by working.", "The mirror is a better judge than the scale.", "Losing weight is hard. Being overweight is hard. Choose your hard.", "A year from now, you'll wish you had started today.", "The best time to start was yesterday. The next best time is now.", "Transformation Tuesday starts with Motivation Monday.", "You are what you eat—so don't be fast, cheap, or fake.", "Progress pictures tell the truth the scale hides.", "Water is the cheapest fat burner.", "Sleep is the best supplement.", "Cardio is temporary; strength is permanent.", "Burn fat, build muscle, repeat.", "The fat you burn today is the confidence you gain tomorrow.", "Don't starve yourself; nourish yourself.", "Healthy is a habit, not a destination.", "The journey of a thousand miles begins with a single step—and a good pair of shoes.", "Your future self is watching you through your choices.", "You don't need a new year to start a new you.", "One meal at a time, one workout at a time.", "Cut the excuses, not the carbs.", "Sweat is the best antidepressant.", "The best diet is the one you can stick to.", "Don't eat less, eat right.", "Your body is a temple—treat it like one.", "The pounds you lose are the lessons you gain.", "Transformation is 20% gym, 80% kitchen.", "Eat clean, train dirty.", "You are not a drop in the ocean; you are the entire ocean in a drop.", "Fat cells don't disappear; they shrink. Keep shrinking them.", "The only bad meal is the one you didn't plan.", "Meal prep is self-care.", "Hydrate or die-drate.", "Don't reward a workout with junk food.", "Your discipline in the kitchen shows in the gym.", "You can't cheat the body.", "The scale is a liar; the mirror is a truth-teller.", "Weight loss is a side effect of a healthy lifestyle.", "Every workout brings you one step closer.", "Slow progress is still progress.", "Don't give up what you want most for what you want now.", "The first 10 pounds are the hardest; the rest is momentum.", "Your body is the only place you have to live—keep it clean.", "Healthy eating isn't a diet; it's a lifestyle.", "You don't need to be perfect; you need to be consistent.", "Fat loss is simple, not easy.", "The best workout is the one that gets you closer to your goals.", "Burn it to earn it.", "The mind is everything. What you think, you become.", "Your body can do it. It's your mind you need to convince.", "Mental toughness is built one rep at a time.", "The pain you feel today is the strength you feel tomorrow.", "Obstacles are those frightful things you see when you take your eyes off your goal.", "Whether you think you can or you think you can't, you're right.", "The only way to fail is to quit.", "Your mind will quit a thousand times before your body does.", "Feed your focus, starve your distractions.", "Discipline is the highest form of self-love.", "The greatest enemy of progress is the illusion of progress.", "You are your only limit.", "Thoughts become things. Think strong.", "The gym is a metaphor for life: show up, do the work, reap the rewards.", "Mental strength is just like physical strength—it requires practice.", "Don't let your mind tell you what your body can do.", "The battle is won before you even step into the gym.", "Your comfort zone is killing your potential.", "Growth begins at the end of your comfort zone.", "You can't grow if you're always comfortable.", "The mind is a muscle—train it.", "Focus on the process, not the outcome.", "Fear is just excitement in disguise.", "Doubt kills more dreams than failure ever will.", "The only person you should try to be better than is the person you were yesterday.", "Believe in yourself and all that you are.", "Your attitude determines your altitude.", "The struggle you're in today is developing the strength you need for tomorrow.", "Don't limit your challenges. Challenge your limits.", "A champion is someone who gets up when they can't.", "The difference between ordinary and extraordinary is that little extra.", "You don't have to be great to start, but you have to start to be great.", "The best view comes after the hardest climb.", "Everything you've ever wanted is on the other side of fear.", "If it doesn't challenge you, it won't change you.", "The only disability in life is a bad attitude.", "Success is not final, failure is not fatal: it is the courage to continue that counts.", "It's not whether you get knocked down; it's whether you get up.", "You are never too old to set another goal or to dream a new dream.", "The future belongs to those who believe in the beauty of their dreams.", "Hustle beats talent when talent doesn't hustle.", "Hard work beats talent when talent fails to work hard.", "Don't stop until you're proud.", "Dream big, work hard, stay humble.", "The only way to do great work is to love what you do.", "Be so good they can't ignore you.", "Your only limit is your imagination.", "If you want to achieve greatness, stop asking for permission.", "Be the change you wish to see in the world—start with your body.", "The best revenge is massive success.", "Turn your wounds into wisdom.", "What you get by achieving your goals is not as important as what you become.", "The journey is the reward.", "Every champion was once a contender that refused to give up.", "You miss 100% of the shots you don't take.", "The harder you work for something, the greater you'll feel when you achieve it.", "Don't watch the clock; do what it does. Keep going.", "The secret to getting ahead is getting started.", "You don't have to be perfect to be amazing.", "Believe you can and you're halfway there.", "Good morning, let's get this bread.", "Rise and grind.", "The morning workout is the best way to start the day.", "Win the morning, win the day.", "Wake up with determination, go to bed with satisfaction.", "Today is a new day to be stronger than yesterday.", "Your future self is watching you right now through your actions.", "Make today count.", "Don't hit snooze on your dreams.", "The alarm goes off, the choice is yours.", "Every morning is a chance to start fresh.", "Be the type of person that works out even on vacation.", "Your daily routine determines your future.", "Start your day with a win.", "The early bird gets the gains.", "Morning sweat is the best kind of sweat.", "Today's workout is tomorrow's strength.", "You don't have to be great today; you just have to be better than yesterday.", "One workout at a time, one day at a time.", "Make your body your best project.", "The day starts when you do.", "Get up. Get after it. Get results.", "Your only competition is who you were yesterday.", "Today's pain is tomorrow's power.", "It's a beautiful day to lift heavy things.", "Start where you are. Use what you have. Do what you can.", "The best way to predict the future is to create it.", "Every day is a chance to get better.", "Don't wait for motivation. Create it.", "Your workout is your therapy.", "Sweat now, celebrate later.", "The gym is my happy place.", "Today's effort is tomorrow's success.", "Make yourself proud.", "You are one workout away from a good day.", "Today I choose strength.", "Rise up and attack the day.", "Be the energy you want to attract.", "Good things come to those who sweat.", "The only workout you regret is the one you skipped.", "Your body is your business—run it well.", "Don't just go through the motions; make every rep meaningful.", "The clock is ticking. What are you waiting for?", "Today's choices shape tomorrow's body.", "Make time for fitness, not excuses.", "Start strong, finish stronger.", "The best way to start is to just start.", "Your daily habits are building your future body.", "Every day is leg day if you're brave enough.", "Wake up, work out, repeat.", "The day is yours for the taking.", "Fitness is not a destination; it's a way of life.", "Be consistent, be patient, be persistent.", "Your health is your wealth.", "Invest in yourself—you're worth it.", "The best gift you can give yourself is a healthy body.", "Today's sweat is tomorrow's smile.", "Make it happen.", "Do it for the future you.", "Keep going.", "Success is the sum of small efforts repeated day in and day out.", "Results come to those who work for them.", "The only place where success comes before work is in the dictionary.", "Your results are a reflection of your effort.", "Success doesn't come from what you do occasionally; it comes from what you do consistently.", "The pain you feel today will be the strength you feel tomorrow.", "Every rep is a step toward success.", "Success is not given; it's earned.", "The best results come from the hardest work.", "You reap what you sow—so sow sweat.", "Results happen when you stop making excuses.", "Success is the progressive realization of a worthy goal.", "The secret of your future is hidden in your daily routine.", "You are the CEO of your body. Run it like a boss.", "Success is built one workout at a time.", "Don't just dream of results; work for them.", "The best investment you can make is in yourself.", "Success is not about being the best; it's about being better than yesterday.", "Your results will speak for themselves.", "Success is a choice you make every day.", "The difference between who you are and who you want to be is what you do.", "You don't get the results you want; you get the results you work for.", "Success is the sum of small wins.", "The only way to succeed is to try.", "Results don't come from comfort zones.", "Success is liking yourself, liking what you do, and liking how you do it.", "The best way to achieve success is to never stop trying.", "Your future is created by what you do today, not tomorrow.", "Success is not an accident; it's a choice.", "The only shortcut to success is hard work.", "Don't be afraid to fail; be afraid not to try.", "Success is the result of preparation, hard work, and learning from failure.", "You are capable of more than you know.", "The only way to fail is to quit.", "Every great success story starts with a decision to try.", "Success is the sum of your daily habits.", "The best results come from the most consistent effort.", "Your only limit is you.", "Success is not in the having but in the doing.", "The harder you work, the luckier you get.", "Success is not a destination; it's a journey.", "You don't have to be great to start; you have to start to be great.", "The only person who can stop you is you.", "Success is the culmination of small, consistent efforts.", "The difference between ordinary and extraordinary is that little extra.", "Your results will be in direct proportion to your efforts.", "Success is not a matter of chance; it's a matter of choice.", "The best way to predict your future is to create it.", "Success is doing what you said you would do.", "You are the master of your fate and the captain of your soul.", "Success is not about the weight you lift, but the weight you carry.", "Every workout is a step toward your goal.", "Success is the sum of all the times you didn't give up.", "The best results come from the heart.", "Success is not measured by the scale but by the mirror.", "Your body is a reflection of your dedication.", "Success is the result of perfect practice.", "The only way to get results is to put in the work.", "Success is a journey, not a destination.", "The best is yet to come.", "You are stronger than your excuses.", "Keep going. You're closer than you think.", "Every day is a new opportunity to succeed.", "Your only limit is your imagination.", "The best time to start was yesterday. The next best time is NOW."];
+  const el = document.createElement("div"); el.id = "quote"; el.className = "card";
+  $("v-today").prepend(el);
+  // one quote per day, in an order reshuffled every year, so none repeats within the year
+  function show() {
+    const now = new Date(), y = now.getFullYear();
+    if (now.getDay() === 0) { el.textContent = "Today is Sunday: rest day. No workout, recover well."; return; }
+    const order = QUOTES.map((_, i) => i);
+    let seed = y;
+    for (let i = order.length - 1; i > 0; i--) {
+      seed = (seed * 48271) % 2147483647;
+      const j = seed % (i + 1); [order[i], order[j]] = [order[j], order[i]];
+    }
+    const day = Math.round((new Date(y, now.getMonth(), now.getDate()) - new Date(y, 0, 1)) / 864e5);
+    el.textContent = "“" + QUOTES[order[day % order.length]] + "”";
+  }
+  const render = renderAll;
+  renderAll = () => { render(); show(); };
+  show();
 })();
 </script>
 </body>

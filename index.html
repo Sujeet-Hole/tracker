@@ -1183,7 +1183,12 @@ if (micClick) $("mic").onclick = () => {
     $("mcancel").onclick = () => dlg.close();
     $("msave").onclick = save;
     exercises(); dlg.showModal();
-    alert("Please don't cheat.\n\nThis app is designed for your health. If you cheat, you are not cheating me, you are cheating yourself.\n\nThis entry will be marked as \"Added later\".");
+    alert(
+  "Wait a second! 👋\n\n" +
+  "Consistency is key to your fitness journey.\n" +
+  "Logging workouts later is okay, but be honest with yourself!\n\n" +
+  "This entry will be marked as \"Added Later\"."
+);
   });
   function save() {
     if (!hasLog(date)) return alert("That day has no workout log");

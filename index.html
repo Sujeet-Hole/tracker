@@ -1246,5 +1246,46 @@ if (micClick) $("mic").onclick = () => {
   show();
 })();
 </script>
+<style>
+  .exsearch { margin:0 0 8px; }
+  .hits { max-height:230px; overflow-y:auto; margin-bottom:8px; }
+  .hits button { display:block; width:100%; text-align:left; padding:12px 14px; margin-bottom:4px; border:1px solid var(--line); border-radius:12px; background:var(--surface); color:var(--fg); font:inherit; text-transform:capitalize; cursor:pointer; }
+  .hits p { margin:4px 2px; font-size:13px; color:var(--mut); }
+</style>
+<script>
+(() => {
+  const flat = t => t.toLowerCase().replace(/[\s-]/g, "");
+  // adds a search box in front of an exercise dropdown; matches come from that dropdown's own list
+  function attach(select) {
+    const box = document.createElement("input"), hits = document.createElement("div");
+    box.type = "search"; box.className = "exsearch"; box.placeholder = "Search exercise, e.g. curl";
+    box.setAttribute("aria-label", "Search exercise");
+    hits.className = "hits";
+    (select.closest("label") || select).before(box, hits);
+    const clear = () => { box.value = ""; hits.innerHTML = ""; };
+    box.oninput = () => {
+      const words = box.value.trim().split(/\s+/).map(flat).filter(Boolean);
+      if (!words.length) return hits.innerHTML = "";
+      const found = [...select.options].filter(o => !o.value.endsWith("|+") && words.every(w => flat(o.textContent).includes(w)));
+      hits.innerHTML = found.length
+        ? found.map(o => `<button type="button" data-v="${esc(o.value)}">${esc(o.textContent)}</button>`).join("")
+        : "<p>No match for this body part. Check the selected body part, or add it as a new exercise.</p>";
+    };
+    hits.onclick = e => {
+      const b = e.target.closest("button"); if (!b) return;
+      select.value = b.dataset.v; select.dispatchEvent(new Event("change")); clear();
+    };
+    select.addEventListener("change", clear);
+  }
+  attach($("qex"));
+  $("tiles").addEventListener("click", () => document.querySelectorAll(".exsearch").forEach(i => { i.value = ""; i.nextElementSibling.innerHTML = ""; }));
+  // the "add a missed day" form is rebuilt every time it opens
+  const miss = $("miss");
+  new MutationObserver(() => {
+    const s = $("mex");
+    if (s && !miss.querySelector(".exsearch")) attach(s);
+  }).observe(miss, { childList:true });
+})();
+</script>
 </body>
 </html>
